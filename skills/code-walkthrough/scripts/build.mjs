@@ -37,7 +37,8 @@ catch (e) {
   process.exit(1);
 }
 
-for (const k of ["title", "thesis", "sources", "tracks", "map"]) if (!W[k]) err(`WALK.${k} is missing`);
+for (const k of ["title", "thesis", "sources", "tracks"]) if (!W[k]) err(`WALK.${k} is missing`);
+if (!W.map && !(W.tracks || []).every(tr => tr.map)) err("WALK.map is missing (every track without its own map uses it)");
 if (errors.length) { errors.forEach(e => console.error("error: " + e)); process.exit(1); }
 
 // ---------- sources ----------
@@ -61,23 +62,32 @@ for (const [key, s] of Object.entries(W.sources)) {
 }
 
 // ---------- map ----------
-let svgText = "";
-const mapSvg = W.map.svg && resolve(walkDir, W.map.svg);
-if (!mapSvg || !existsSync(mapSvg)) err(`map.svg not found: ${W.map.svg}`);
-else {
-  svgText = readFileSync(mapSvg, "utf8").replace(/<\?xml[^>]*>\s*/, "");
-  if (!/^\s*<svg[\s>]/.test(svgText)) err("map.svg must start with <svg");
-  if (!/viewBox=/.test(svgText)) err("map.svg needs a viewBox");
+// W.map, and each tracks[t].map that a track declares, checked the same way. `onMap` ends their errors: " on track 2's map", or "" for W.map.
+function readMap(m, onMap) {
+  let svgText = "";
+  const mapSvg = m.svg && resolve(walkDir, m.svg);
+  if (!mapSvg || !existsSync(mapSvg)) err(`map.svg not found: ${m.svg}${onMap}`);
+  else {
+    svgText = readFileSync(mapSvg, "utf8").replace(/<\?xml[^>]*>\s*/, "");
+    if (!/^\s*<svg[\s>]/.test(svgText)) err(`map.svg must start with <svg${onMap}`);
+    if (!/viewBox=/.test(svgText)) err(`map.svg needs a viewBox${onMap}`);
+  }
+  const svgIds = new Set([...svgText.matchAll(/\bid="([^"]+)"/g)].map(x => x[1]));
+  const zones = m.zones || {};
+  const actors = new Set((m.actors || []).map(a => a.id));
+  const vb = (svgText.match(/viewBox="\s*([-\d.]+)[\s,]+([-\d.]+)[\s,]+([-\d.]+)[\s,]+([-\d.]+)/) || []).slice(1).map(Number);
+  const inView = ([x, y]) => vb.length < 4 || (x >= vb[0] && y >= vb[1] && x <= vb[0] + vb[2] && y <= vb[1] + vb[3]);
+  for (const [z, xy] of Object.entries(zones)) {
+    if (!Array.isArray(xy) || xy.length !== 2) err(`zone "${z}" must be [x, y]${onMap}`);
+    else if (!inView(xy)) err(`zone "${z}" [${xy}] is outside the viewBox ${vb.join(" ")}${onMap}`);
+  }
+  return { m, svgText, svgIds, zones, actors };
 }
-const svgIds = new Set([...svgText.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]));
-const zones = W.map.zones || {};
-const actors = new Set((W.map.actors || []).map(a => a.id));
-const vb = (svgText.match(/viewBox="\s*([-\d.]+)[\s,]+([-\d.]+)[\s,]+([-\d.]+)[\s,]+([-\d.]+)/) || []).slice(1).map(Number);
-const inView = ([x, y]) => vb.length < 4 || (x >= vb[0] && y >= vb[1] && x <= vb[0] + vb[2] && y <= vb[1] + vb[3]);
-for (const [z, xy] of Object.entries(zones)) {
-  if (!Array.isArray(xy) || xy.length !== 2) err(`zone "${z}" must be [x, y]`);
-  else if (!inView(xy)) err(`zone "${z}" [${xy}] is outside the map's viewBox ${vb.join(" ")}`);
-}
+const baseMap = W.map ? readMap(W.map, "") : null;
+const onTrackMap = t => W.tracks[t].map ? ` on track ${t + 1}'s map` : "";
+const trackMaps = W.tracks.map((tr, t) => tr.map ? readMap(tr.map, onTrackMap(t)) : baseMap);
+const trackSvgs = {};
+W.tracks.forEach((tr, t) => { if (tr.map) trackSvgs[t] = trackMaps[t].svgText; });
 
 // ---------- scenes ----------
 const TAGS = new Set(["fact", "infer", "measure", "draft", "schematic"]);
@@ -87,6 +97,9 @@ W.tracks.forEach((tr, t) => {
   if (!tr.name) err(`track ${t + 1} has no name`);
   if (!tr.scenes || !tr.scenes.length) { err(`track ${t + 1} has no scenes`); return; }
   if (tr.scenes.length > 14) warn(`track ${t + 1} has ${tr.scenes.length} scenes; split it`);
+  const { svgIds, zones, actors } = trackMaps[t];
+  const onMap = onTrackMap(t);
+  if (tr.scenes[0].carry && t > 0 && trackMaps[t - 1].m !== trackMaps[t].m) err(`${t + 1}.1: carry crosses into a different map; start this track from a blank state`);
   tr.scenes.forEach((sc, s) => {
     sceneCount++;
     const id = `${t + 1}.${s + 1}`;
@@ -108,20 +121,74 @@ W.tracks.forEach((tr, t) => {
     }
     (sc.frames || []).forEach((f, k) => {
       for (const [a, z] of Object.entries(f.at || {})) {
-        if (!actors.has(a)) err(`${id} frame ${k + 1}: unknown actor "${a}"`);
+        if (!actors.has(a)) err(`${id} frame ${k + 1}: unknown actor "${a}"${onMap}`);
         const ok = z === "hidden" || Array.isArray(z) || zones[z] || (typeof z === "string" && z[0] === "@" && actors.has(z.slice(1)));
-        if (!ok) err(`${id} frame ${k + 1}: actor ${a} -> unknown zone "${z}"`);
+        if (!ok) err(`${id} frame ${k + 1}: actor ${a} -> unknown zone "${z}"${onMap}`);
       }
-      for (const key of ["focus", "warn"]) (f[key] || []).forEach(x => svgIds.has(x) || err(`${id} frame ${k + 1}: ${key} id "${x}" not in map.svg`));
-      (f.glow || []).forEach(x => actors.has(x) || err(`${id} frame ${k + 1}: glow "${x}" is not an actor`));
+      for (const key of ["focus", "warn"]) (f[key] || []).forEach(x => svgIds.has(x) || err(`${id} frame ${k + 1}: ${key} id "${x}" not in map.svg${onMap}`));
+      (f.glow || []).forEach(x => actors.has(x) || err(`${id} frame ${k + 1}: glow "${x}" is not an actor${onMap}`));
     });
     const words = (sc.body || "").replace(/<[^>]+>/g, "").length;
     if (words > 1100) warn(`${id}: body is ${words} chars; one idea per scene`);
   });
 });
+const isScene = g => Array.isArray(g) && W.tracks[g[0]] && W.tracks[g[0]].scenes[g[1]];
 (W.concepts || []).forEach((c, i) => {
-  if (c.goto && !(W.tracks[c.goto[0]] && W.tracks[c.goto[0]].scenes[c.goto[1]])) err(`concept ${i + 1} "${c.h}": goto ${c.goto} is not a scene`);
+  if (c.goto && !isScene(c.goto)) err(`concept ${i + 1} "${c.h}": goto ${c.goto} is not a scene`);
 });
+(W.glossary || []).forEach((g, i) => {
+  if (!g.term || !g.def) err(`glossary ${i + 1}: needs term and def`);
+  if (g.goto && !isScene(g.goto)) err(`glossary ${i + 1} "${g.term}": goto ${g.goto} is not a scene`);
+});
+
+// ---------- snippets and citations ----------
+// An HTML field may hold <pre class="snip" data-src="key" data-r="a-b"></pre>; the player fills it from the sources.
+// A file.ext:N or file.ext:a-b citation in a field must be shown in the same scope: a snip in that field or, in a
+// scene, the scene's code range or a snip in its body or concept.
+const rng = (a, b) => a === b ? `${a}` : `${a}-${b}`;
+const scopes = [];   // { where, html, shown: [{ path, a, b }], fact }
+W.tracks.forEach((tr, t) => (tr.scenes || []).forEach((sc, s) => {
+  const src = sc.code && sources[sc.code.f];
+  const shown = src && Array.isArray(sc.code.r) ? sc.code.r.map(([a, b]) => ({ path: src.path, a, b })) : [];
+  scopes.push({ where: `${t + 1}.${s + 1}`, html: `${sc.body || ""}\n${sc.concept || ""}`, shown, fact: (sc.tags || []).includes("fact") });
+}));
+(W.intro || []).forEach((x, i) => {
+  if (!x.title) err(`intro ${i + 1}: needs a title`);
+  scopes.push({ where: `intro ${i + 1} "${x.title}"`, html: `${x.intro || ""}\n${x.html || ""}`, shown: [] });
+});
+(W.sections || []).forEach((x, i) => scopes.push({ where: `section ${i + 1} "${x.title}"`, html: `${x.intro || ""}\n${x.html || ""}`, shown: [] }));
+(W.concepts || []).forEach((x, i) => scopes.push({ where: `concept ${i + 1} "${x.h}"`, html: x.p || "", shown: [] }));
+
+const CODE_EXT = new Set("rs py js mjs cjs ts tsx jsx go c h cc cpp cxx hpp hh cu cuh java kt scala cs rb php swift m mm sh proto sql yaml yml toml json".split(" "));
+const attr = (tag, name) => (tag.match(new RegExp(`\\b${name}=["']([^"']*)["']`)) || [])[1];
+const pathIs = file => p => p === file || p.endsWith("/" + file);
+for (const sc of scopes) {
+  for (const [tag] of sc.html.matchAll(/<pre\b[^>]*\bclass=["'][^"']*\bsnip\b[^>]*>/g)) {
+    const key = attr(tag, "data-src"), r = attr(tag, "data-r") || "";
+    const m = r.match(/^(\d+)(?:-(\d+))?$/), src = sources[key];
+    if (!W.sources[key]) { err(`${sc.where}: snip data-src "${key}" is not a source`); continue; }
+    if (!m) { err(`${sc.where}: snip ${key} data-r "${r}" must be "a-b" or "a"`); continue; }
+    if (!src) continue;   // the source already failed to load
+    const a = +m[1], b = +(m[2] || m[1]);
+    if (!(a <= b && a >= src.start && b <= src.end)) { err(`${sc.where}: snip ${key}:${r} outside ${src.path} ${src.start}-${src.end}`); continue; }
+    sc.shown.push({ path: src.path, a, b });
+    const i = sc.fact ? factList.findIndex(l => l.startsWith(sc.where + "  ")) : -1;
+    if (i >= 0) factList[i] += `\n      ${src.path}:${rng(a, b)} (snip)`;
+  }
+  const text = sc.html.replace(/<[^>]+>/g, "");
+  for (const [cite, file, ext, a, b = a] of text.matchAll(/([\w./-]+\.([A-Za-z]\w*)):(\d+)(?:-(\d+))?/g)) {
+    const keys = Object.keys(W.sources).filter(k => pathIs(file)(W.sources[k].path));
+    if (!keys.length && !CODE_EXT.has(ext.toLowerCase())) continue;   // host:port, not a file
+    if (sc.shown.some(x => pathIs(file)(x.path) && x.a <= +a && +b <= x.b)) continue;
+    const src = keys.length === 1 && sources[keys[0]];
+    const fix = !keys.length ? ` (and a source for ${file})`
+      : keys.length > 1 ? ` (data-src is one of ${keys.join(", ")})`
+      : src && (+a < src.start || +b > src.end) ? ` (and widen source "${keys[0]}" lines ${src.start}-${src.end})` : "";
+    warn(`${sc.where}: cited but not shown: ${cite}; add <pre class="snip" data-src="${keys.length === 1 ? keys[0] : "<source key>"}" data-r="${rng(+a, +b)}"></pre>${fix}, or drop the line number`);
+  }
+}
+
+if (W.tldr && /<code/i.test(W.tldr)) warn("tldr has a <code> span; tell it in plain words, with no identifiers");
 
 if (errors.length) {
   errors.forEach(e => console.error("error: " + e));
@@ -137,8 +204,9 @@ const escAttr = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
 const html = template
   .replace("@@LANG@@", () => escAttr(W.lang || (W.ui === "zh-TW" ? "zh-Hant-TW" : "en")))
   .replace("@@TITLE@@", () => escAttr(W.title))
-  .replace("@@MAP@@", () => svgText)
-  .replace("@@WALK@@", () => `${walkSrc}\n;WALK.sha = ${JSON.stringify(W.sha || "")};\nWALK.sources = ${json};`);
+  .replace("@@MAP@@", () => baseMap ? baseMap.svgText : "")
+  .replace("@@WALK@@", () => `${walkSrc}\n;WALK.sha = ${JSON.stringify(W.sha || "")};\nWALK.sources = ${json};` +
+    (Object.keys(trackSvgs).length ? `\nWALK.trackSvgs = ${JSON.stringify(trackSvgs).replace(/<\//g, "<\\/")};` : ""));
 writeFileSync(out, html);
 
 warnings.forEach(w => console.error("warning: " + w));

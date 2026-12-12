@@ -4,6 +4,8 @@ The map is the picture the reader keeps after the page is closed. It shows where
 
 ## What goes on it
 
+These rules apply to each map on its own: `WALK.map`, and every track's own `map` ([walk-format.md](walk-format.md)). When a track's traveler crosses components the other tracks never touch (track 0's domain lifecycle across processes the request path never visits), that track gets its own map with its own regions.
+
 - **Regions are the components the code names**: layers, queues, pools, threads, processes, memory, the network. Lay them out in the order the traveler crosses them, left to right or top to bottom. A region the traveler never touches does not belong.
 - **Actors are the things that move**: the traveler (one or several instances, A, B, C), the data it carries (body chunks, KV blocks), and the tokens that gate it (a permit, a lock, a slot).
 - **State that accumulates gets its own region**, with one lane per traveler instance, so the thesis moment (memory held while waiting, work duplicated) is visible as marks piling up.
