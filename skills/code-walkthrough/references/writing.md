@@ -2,8 +2,9 @@
 
 ## Tracks
 
-A track is one story the traveler lives through. Aim for two to four tracks of three to ten scenes; the build warns past fourteen. Tracks 3 and 4 are for tasks that have them: no tests on the path, no track 3.
+A track is one story the traveler lives through. Aim for two to four tracks of three to ten scenes; the build warns past fourteen. Tracks 0, 3 and 4 are for tasks that have them: no tests on the path, no track 3. The player numbers the tabs from 1 in page order, so a track 0 shows as tab 1.
 
+0. **The world the task lives in** (when the Gap step finds the reader lacks the domain). Its traveler is the domain object (a restore, a batch, a job), one lifecycle stage per scene, each scene on the real code that performs that stage. It usually gets its own map ([map-design.md](map-design.md)).
 1. **The happy path, end to end.** One traveler from the entry point to where the task's change lands. The reader builds the mental model here, before anything goes wrong.
 2. **The task's scenario.** The same path under the conditions the task is about: three requests at once, the failing input, the second rank, the feature that is missing. The thesis happens on the map in this track, on a scene whose map warns the region where it happens.
 3. **What the tests pin down** (when the task will change tested code). What each existing test asserts, how it drives the code, and its blind spot. The blind spot is usually the first regression test to write.
