@@ -141,6 +141,13 @@ svg .actor.chip text { font-size: 9.5px; }
 .narr-body pre { font-family: var(--font-mono); font-size: 12.5px; background: var(--code-bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; overflow-x: auto; margin: 0 0 10px; line-height: 1.55; }
 .concept { border: 1px dashed var(--line); border-radius: 8px; padding: 10px 14px; background: var(--bg); font-size: 14px; }
 .concept .ct { font-size: 12px; font-weight: 700; color: var(--muted); letter-spacing: .05em; display: block; margin-bottom: 2px; }
+.snip { margin: 0 0 10px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--code-bg); }
+.snip-head { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 4px 10px; border-bottom: 1px solid var(--line); background: var(--panel); font-family: var(--font-mono); font-size: 11.5px; color: var(--muted); }
+.snip-head span { overflow-wrap: anywhere; }
+.snip-head b { color: var(--ink); font-weight: 600; }
+.snip-head a { white-space: nowrap; }
+.snip-body { overflow-x: auto; font-family: var(--font-mono); font-size: 12.5px; line-height: 1.6; padding: 6px 0; }
+.snip-body .ln { grid-template-columns: 44px auto; }
 .calc { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 6px 0 10px; }
 .calc label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
 .calc input { font: inherit; font-family: var(--font-mono); padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--ink); width: 100%; }
@@ -156,6 +163,7 @@ svg .actor.chip text { font-size: 9.5px; }
 .dots button[aria-current="true"] { background: var(--accent); color: var(--panel); border-color: var(--accent); }
 .hint { font-size: 12px; color: var(--muted); }
 
+#intro { display: grid; gap: 30px; max-width: 920px; }
 section.ref { display: grid; gap: 14px; }
 section.ref > h2 { font-size: 22px; }
 section.ref > p { margin: 0; max-width: 76ch; color: var(--muted); }
@@ -169,7 +177,7 @@ td .g, .g { color: var(--good); font-weight: 600; } td .b, .b { color: var(--bad
 .card { padding: 14px 16px; display: grid; gap: 6px; align-content: start; }
 .card h3 { font-size: 15px; font-weight: 700; }
 .card.mono h3 { font-family: var(--font-mono); font-weight: 600; }
-.card p { margin: 0; font-size: 14px; }
+.card p, .card .cp { margin: 0; font-size: 14px; min-width: 0; }
 .card ul { margin: 0; padding-left: 18px; font-size: 14px; }
 .card .goto, .gloss .goto { font: inherit; font-size: 12.5px; justify-self: start; background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer; text-decoration: underline; }
 ol.road { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; counter-reset: r; max-width: 920px; }
@@ -194,6 +202,7 @@ ol.road li.next .st { color: var(--warm); font-weight: 700; }
   </header>
   <div class="fail" id="fail" hidden></div>
   <section class="ref" id="glossary" hidden></section>
+  <div id="intro" hidden></div>
 
   <div class="tracks" role="tablist" id="tracks"></div>
 
@@ -534,15 +543,17 @@ function blobUrl(key, a, b) {
   if (!W.repoUrl || src.unpinned) return null;
   return `${W.repoUrl}/blob/${W.sha}/${src.path}#L${a}` + (b && b !== a ? `-L${b}` : "");
 }
+const langOf = src => src.lang || LANG_EXT[(src.path.split(".").pop() || "").toLowerCase()] || "";
+const fileHtml = src => esc(src.path).replace(/([^/]+)$/, "<b>$1</b>");
+const lineRows = (src, lines, first) => lines.map((ln, i) =>
+  `<div class="ln" data-n="${first + i}"><span class="no">${first + i}</span><span class="tx">${hl(ln, langOf(src)) || " "}</span></div>`).join("");
 let currentFile = null;
 function renderCode(key) {
   if (currentFile === key) return;
   currentFile = key;
   const src = SRC[key];
-  const lang = src.lang || LANG_EXT[(src.path.split(".").pop() || "").toLowerCase()] || "";
-  $("code-body").innerHTML = src.text.split("\n").map((ln, i) =>
-    `<div class="ln" data-n="${src.start + i}"><span class="no">${src.start + i}</span><span class="tx">${hl(ln, lang) || " "}</span></div>`).join("");
-  $("code-file").innerHTML = esc(src.path).replace(/([^/]+)$/, "<b>$1</b>") + (src.unpinned ? ` · ${UI.unpinned}` : "");
+  $("code-body").innerHTML = lineRows(src, src.text.split("\n"), src.start);
+  $("code-file").innerHTML = fileHtml(src) + (src.unpinned ? ` · ${UI.unpinned}` : "");
 }
 function showCode(code) {
   const body = $("code-body");
@@ -560,6 +571,21 @@ function showCode(code) {
   const gh = $("code-gh"), url = blobUrl(code.f, a, b);
   gh.hidden = !url;
   if (url) { gh.href = url; gh.textContent = UI.openAt(a === b ? `L${a}` : `L${a}-${b}`); }
+}
+
+// ---------- snippets: <pre class="snip" data-src="key" data-r="a-b"></pre> in any HTML field ----------
+function fillSnips(root) {
+  root.querySelectorAll("pre.snip[data-src]").forEach(pre => {
+    const key = pre.dataset.src, src = SRC[key];
+    const m = /^(\d+)(?:-(\d+))?$/.exec(pre.dataset.r || ""), a = m && +m[1], b = m && +(m[2] || m[1]);
+    if (!src || !m || !(a >= src.start && b <= src.end && a <= b)) { fail(`snip ${key}:${pre.dataset.r} is not in the sources`); return; }
+    const url = blobUrl(key, a, b), r = a === b ? `${a}` : `${a}-${b}`;
+    const box = document.createElement("div"); box.className = "snip";
+    box.innerHTML = `<div class="snip-head"><span>${fileHtml(src)}:${r}${src.unpinned ? ` · ${UI.unpinned}` : ""}</span>` +
+      (url ? `<a href="${esc(url)}" target="_blank" rel="noopener">${UI.openAt("L" + r)}</a>` : "") + `</div>` +
+      `<div class="snip-body">${lineRows(src, src.text.split("\n").slice(a - src.start, b - src.start + 1), a)}</div>`;
+    pre.replaceWith(box);
+  });
 }
 
 // ---------- map ----------
@@ -686,6 +712,7 @@ function go(t, s) {
   $("ntags").innerHTML = (sc.tags || []).map(k => `<span class="tag ${k}">${UI.tags[k] || k}</span>`).join("");
   $("nbody").innerHTML = sc.body || "";
   const c = $("nconcept"); c.innerHTML = sc.concept || ""; c.hidden = !sc.concept;
+  fillSnips($("nbody")); fillSnips(c);
   const dots = $("dots"); dots.innerHTML = "";
   tr.scenes.forEach((x, i) => {
     const b = document.createElement("button"); b.type = "button"; b.textContent = i + 1; b.title = x.t;
@@ -752,17 +779,25 @@ if (W.glossary && W.glossary.length) {
 
 // ---------- back matter ----------
 const after = $("after");
-function section(title, intro) {
+function section(title, intro, parent) {
   const s = document.createElement("section"); s.className = "ref";
   s.innerHTML = `<h2>${title}</h2>` + (intro ? `<p>${intro}</p>` : "");
-  after.appendChild(s); return s;
+  (parent || after).appendChild(s); return s;
+}
+// ---------- intro: background sections between the header and the tracks ----------
+if (W.intro && W.intro.length) {
+  $("intro").hidden = false;
+  W.intro.forEach(sec => {
+    const s = section(sec.title, sec.intro, $("intro"));
+    const box = document.createElement("div"); box.innerHTML = sec.html || ""; s.appendChild(box);
+  });
 }
 if (W.concepts && W.concepts.length) {
   const s = section(W.conceptsTitle || UI.concepts);
   const cards = document.createElement("div"); cards.className = "cards"; s.appendChild(cards);
   W.concepts.forEach(cd => {
     const d = document.createElement("div"); d.className = "panel card mono";
-    d.innerHTML = `<h3>${esc(cd.h)}</h3><p>${cd.p}</p>`;
+    d.innerHTML = `<h3>${esc(cd.h)}</h3><div class="cp">${cd.p}</div>`;
     if (cd.goto) d.appendChild(gotoButton(cd.goto));
     cards.appendChild(d);
   });
@@ -781,6 +816,7 @@ if (W.roadmap && W.roadmap.length) {
   });
 }
 if (W.footnote) { const p = document.createElement("p"); p.className = "foot"; p.innerHTML = W.footnote; after.appendChild(p); }
+fillSnips($("intro")); fillSnips(after);
 document.querySelectorAll(".goto[data-go]").forEach(b => b.addEventListener("click", () => {
   const [t, s] = b.dataset.go.split(",").map(Number); go(t, s); document.querySelector(".player").scrollIntoView({ behavior: "smooth", block: "start" });
 }));

@@ -21,6 +21,7 @@ const WALK = {
   sources: { /* below */ },
   map: { /* map-design.md */ },
   glossary: [],                      // optional, shown before the tracks, below
+  intro: [],                         // optional background sections before the tracks, below
   tracks: [ /* below */ ],
   concepts: [], sections: [], roadmap: [], footnote: "",   // back matter, below
 };
@@ -49,6 +50,14 @@ glossary: [{ term: "Raft leader", def: "The one master that accepts changes; the
 
 `tldr` and glossary `def` are HTML, written to the Sentences and Glossary rules in [writing.md](writing.md). The build rejects a glossary line with no `term` or `def`, or a `goto` that is not a scene, and warns when `tldr` holds a `<code>` span.
 
+```js
+intro: [{ title: "Background: point-in-time restore", intro: "One plain sentence under the title.",
+          html: `<p>The master records the restore in catalog_manager.cc:410-418:</p>
+<pre class="snip" data-src="cm" data-r="410-418"></pre>` }],
+```
+
+`intro` holds the background the reader needs before track 1: a domain process, a system role, a table of terms that need more than a glossary line. It has the same shape as `sections` and renders between the glossary and the tracks.
+
 ## tracks and scenes
 
 ```js
@@ -72,6 +81,16 @@ tracks: [
 - `wire(root)` runs each time the scene opens, with the narration element; use it for a calculator (`<div class="calc">` with labelled inputs and a `<div class="calc-out">`).
 - Readers can link a scene as `page.html#2.3` (track 2, scene 3).
 - A track with its own `map` draws on it, with its own `map.svg`, zones, actors and legend; every other track draws on `WALK.map`. Frames name zones, actors and ids of their own track's map. `carry` on a track's first scene needs the previous track to share its map.
+
+## Snippets
+
+```html
+<pre class="snip" data-src="rd" data-r="89-94"></pre>   <!-- data-r: "a-b" or one line "a" -->
+```
+
+A snippet shows real lines of a source inline, with their line numbers, syntax highlighting and a GitHub link. Leave the element empty; the player fills it from `sources`. It works in scene `body` and `concept`, `intro[].html`, `sections[].html` and `concepts[].p`; the one-sentence `intro` line under a section title holds prose only. Use one where prose cites code that the scene's range does not show, and in every `intro` or section that cites code.
+
+The build rejects a snippet whose `data-src` is not a source key or whose range falls outside that source's `lines`, and lists the snippets of `fact` scenes on the fact-check list. It warns "cited but not shown" for each `file.ext:N` or `file.ext:a-b` in these fields that no snippet in the same field covers (in a scene: no snippet in its body or concept, and not its code range). The warning names the snippet to add.
 
 ## Back matter
 
