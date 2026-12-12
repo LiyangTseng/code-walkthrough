@@ -61,6 +61,19 @@ Work in a directory outside the user's repository (the scratchpad if there is on
 
 8. **Deliver.** Publish the built HTML as an artifact when an artifact tool is available; otherwise give the user the file path to open in a browser. Reply with the thesis, the link, and the roadmap's next step. Keep `walk.js` and `map.svg`: rebuilding against a newer commit is how the page follows the code.
 
+## Revising
+
+Reader feedback goes back through the steps and into `walk.js`. Find the kind of feedback, redo its step, then rebuild:
+
+- **"Too steep", "I need background"**: redo Gap. Add `tldr` and glossary lines; when the missing piece is a process, add track 0 on its own map ([writing.md](references/writing.md), Tracks).
+- **"Explain X", where X is a process**: a track or scenes, each with its code range and frames.
+- **"Explain X", where X is a term**: a glossary line, or a concept box in the scene where it first matters.
+- **"Show me the code"**: a snippet beside the citation, or a scene on that range ([walk-format.md](references/walk-format.md), Snippets).
+- **Static background** (a repo map, a table): an `intro` entry.
+
+Then run Build and check again on the whole page.
+Done when the build passes with no "cited but not shown" warning, the fact-check list is confirmed for every new or changed scene, and you have looked at each of them.
+
 ## Language
 
 Write the page in the user's language. `ui: "zh-TW"` or `ui: "en"` picks the player's built-in labels; `uiOverrides` replaces any of them for another language.
