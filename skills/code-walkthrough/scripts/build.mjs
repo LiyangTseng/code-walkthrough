@@ -127,6 +127,54 @@ const isScene = g => Array.isArray(g) && W.tracks[g[0]] && W.tracks[g[0]].scenes
   if (!g.term || !g.def) err(`glossary ${i + 1}: needs term and def`);
   if (g.goto && !isScene(g.goto)) err(`glossary ${i + 1} "${g.term}": goto ${g.goto} is not a scene`);
 });
+
+// ---------- snippets and citations ----------
+// An HTML field may hold <pre class="snip" data-src="key" data-r="a-b"></pre>; the player fills it from the sources.
+// A file.ext:N or file.ext:a-b citation in a field must be shown in the same scope: a snip in that field or, in a
+// scene, the scene's code range or a snip in its body or concept.
+const rng = (a, b) => a === b ? `${a}` : `${a}-${b}`;
+const scopes = [];   // { where, html, shown: [{ path, a, b }], fact }
+W.tracks.forEach((tr, t) => (tr.scenes || []).forEach((sc, s) => {
+  const src = sc.code && sources[sc.code.f];
+  const shown = src && Array.isArray(sc.code.r) ? sc.code.r.map(([a, b]) => ({ path: src.path, a, b })) : [];
+  scopes.push({ where: `${t + 1}.${s + 1}`, html: `${sc.body || ""}\n${sc.concept || ""}`, shown, fact: (sc.tags || []).includes("fact") });
+}));
+(W.intro || []).forEach((x, i) => {
+  if (!x.title) err(`intro ${i + 1}: needs a title`);
+  scopes.push({ where: `intro ${i + 1} "${x.title}"`, html: `${x.intro || ""}\n${x.html || ""}`, shown: [] });
+});
+(W.sections || []).forEach((x, i) => scopes.push({ where: `section ${i + 1} "${x.title}"`, html: `${x.intro || ""}\n${x.html || ""}`, shown: [] }));
+(W.concepts || []).forEach((x, i) => scopes.push({ where: `concept ${i + 1} "${x.h}"`, html: x.p || "", shown: [] }));
+
+const CODE_EXT = new Set("rs py js mjs cjs ts tsx jsx go c h cc cpp cxx hpp hh cu cuh java kt scala cs rb php swift m mm sh proto sql yaml yml toml json".split(" "));
+const attr = (tag, name) => (tag.match(new RegExp(`\\b${name}=["']([^"']*)["']`)) || [])[1];
+const pathIs = file => p => p === file || p.endsWith("/" + file);
+for (const sc of scopes) {
+  for (const [tag] of sc.html.matchAll(/<pre\b[^>]*\bclass=["'][^"']*\bsnip\b[^>]*>/g)) {
+    const key = attr(tag, "data-src"), r = attr(tag, "data-r") || "";
+    const m = r.match(/^(\d+)(?:-(\d+))?$/), src = sources[key];
+    if (!W.sources[key]) { err(`${sc.where}: snip data-src "${key}" is not a source`); continue; }
+    if (!m) { err(`${sc.where}: snip ${key} data-r "${r}" must be "a-b" or "a"`); continue; }
+    if (!src) continue;   // the source already failed to load
+    const a = +m[1], b = +(m[2] || m[1]);
+    if (!(a <= b && a >= src.start && b <= src.end)) { err(`${sc.where}: snip ${key}:${r} outside ${src.path} ${src.start}-${src.end}`); continue; }
+    sc.shown.push({ path: src.path, a, b });
+    const i = sc.fact ? factList.findIndex(l => l.startsWith(sc.where + "  ")) : -1;
+    if (i >= 0) factList[i] += `\n      ${src.path}:${rng(a, b)} (snip)`;
+  }
+  const text = sc.html.replace(/<[^>]+>/g, "");
+  for (const [cite, file, ext, a, b = a] of text.matchAll(/([\w./-]+\.([A-Za-z]\w*)):(\d+)(?:-(\d+))?/g)) {
+    const keys = Object.keys(W.sources).filter(k => pathIs(file)(W.sources[k].path));
+    if (!keys.length && !CODE_EXT.has(ext.toLowerCase())) continue;   // host:port, not a file
+    if (sc.shown.some(x => pathIs(file)(x.path) && x.a <= +a && +b <= x.b)) continue;
+    const src = keys.length === 1 && sources[keys[0]];
+    const fix = !keys.length ? ` (and a source for ${file})`
+      : keys.length > 1 ? ` (data-src is one of ${keys.join(", ")})`
+      : src && (+a < src.start || +b > src.end) ? ` (and widen source "${keys[0]}" lines ${src.start}-${src.end})` : "";
+    warn(`${sc.where}: cited but not shown: ${cite}; add <pre class="snip" data-src="${keys.length === 1 ? keys[0] : "<source key>"}" data-r="${rng(+a, +b)}"></pre>${fix}, or drop the line number`);
+  }
+}
+
 if (W.tldr && /<code/i.test(W.tldr)) warn("tldr has a <code> span; tell it in plain words, with no identifiers");
 
 if (errors.length) {

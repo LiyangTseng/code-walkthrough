@@ -14,6 +14,7 @@ A track is one story the traveler lives through. Aim for two to four tracks of t
 - **Title is the claim of the step**, a sentence: "to_bytes reads the whole compressed body into the heap", not "to_bytes".
 - **One idea per scene**, in at most three short paragraphs. A scene that needs a fourth paragraph is two scenes.
 - **Cite line numbers in the prose** ("line 95 takes the permit") so the reader's eye goes to the highlighted code.
+- **Show the code you mention.** Every `file.ext:N` you cite sits in the scene's highlighted range or in a snippet beside it, in scene bodies, concept boxes, `intro`, sections and concept cards alike ([walk-format.md](walk-format.md), Snippets).
 - **Bold the sentence that connects the step to the thesis**, at most once per scene.
 - **Concrete numbers over adjectives**: "min(32, CPUs + 4), so 12 on 8 cores", not "a limited number".
 - **The concept box teaches the one language or framework idea this scene needs**, at the moment it is needed: RAII where the permit is dropped, `let-else` where it first appears. Assume the reader knows programming but not this domain, system, language, framework or codebase. Title it with the term; one to three sentences.
