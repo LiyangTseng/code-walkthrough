@@ -119,9 +119,15 @@ W.tracks.forEach((tr, t) => {
     if (words > 1100) warn(`${id}: body is ${words} chars; one idea per scene`);
   });
 });
+const isScene = g => Array.isArray(g) && W.tracks[g[0]] && W.tracks[g[0]].scenes[g[1]];
 (W.concepts || []).forEach((c, i) => {
-  if (c.goto && !(W.tracks[c.goto[0]] && W.tracks[c.goto[0]].scenes[c.goto[1]])) err(`concept ${i + 1} "${c.h}": goto ${c.goto} is not a scene`);
+  if (c.goto && !isScene(c.goto)) err(`concept ${i + 1} "${c.h}": goto ${c.goto} is not a scene`);
 });
+(W.glossary || []).forEach((g, i) => {
+  if (!g.term || !g.def) err(`glossary ${i + 1}: needs term and def`);
+  if (g.goto && !isScene(g.goto)) err(`glossary ${i + 1} "${g.term}": goto ${g.goto} is not a scene`);
+});
+if (W.tldr && /<code/i.test(W.tldr)) warn("tldr has a <code> span; tell it in plain words, with no identifiers");
 
 if (errors.length) {
   errors.forEach(e => console.error("error: " + e));

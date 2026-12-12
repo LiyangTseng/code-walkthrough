@@ -60,6 +60,12 @@ header.top { display: grid; gap: 10px; max-width: 920px; }
 h1 { font-size: clamp(26px, 4vw, 38px); font-weight: 700; }
 .thesis { font-size: clamp(17px, 2.1vw, 21px); font-weight: 500; line-height: 1.55; margin: 4px 0 0; padding-left: 14px; border-left: 3px solid var(--warm); }
 .thesis b { color: var(--warm); font-weight: 700; }
+.tldr { margin: 4px 0 0; max-width: 70ch; font-size: 16px; padding: 10px 14px; border-radius: 8px; background: var(--accent-soft); }
+.tldr .lb { display: block; font-size: 12px; font-weight: 700; letter-spacing: .05em; color: var(--accent); margin-bottom: 2px; }
+dl.gloss { display: grid; grid-template-columns: minmax(110px, max-content) 1fr; gap: 6px 18px; margin: 0; padding: 12px 16px; max-width: 920px; font-size: 14px; }
+dl.gloss dt { font-family: var(--font-mono); font-weight: 600; }
+dl.gloss dd { margin: 0; }
+@media (max-width: 600px) { dl.gloss { grid-template-columns: 1fr; } dl.gloss dd { margin-bottom: 6px; } }
 .links { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13.5px; color: var(--muted); }
 .fail { border: 1px solid var(--bad); background: var(--bad-soft); color: var(--bad); border-radius: 8px; padding: 10px 14px; font-family: var(--font-mono); font-size: 13px; white-space: pre-wrap; }
 
@@ -165,7 +171,7 @@ td .g, .g { color: var(--good); font-weight: 600; } td .b, .b { color: var(--bad
 .card.mono h3 { font-family: var(--font-mono); font-weight: 600; }
 .card p { margin: 0; font-size: 14px; }
 .card ul { margin: 0; padding-left: 18px; font-size: 14px; }
-.card .goto { font: inherit; font-size: 12.5px; justify-self: start; background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer; text-decoration: underline; }
+.card .goto, .gloss .goto { font: inherit; font-size: 12.5px; justify-self: start; background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer; text-decoration: underline; }
 ol.road { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; counter-reset: r; max-width: 920px; }
 ol.road li { counter-increment: r; display: grid; grid-template-columns: 34px 1fr auto; gap: 10px; align-items: baseline; padding: 10px 14px; }
 ol.road li::before { content: counter(r); font-family: var(--font-mono); font-weight: 600; color: var(--muted); }
@@ -182,10 +188,12 @@ ol.road li.next .st { color: var(--warm); font-weight: 700; }
   <header class="top">
     <div class="eyebrow" id="eyebrow"></div>
     <h1 id="h1"></h1>
+    <p class="tldr" id="tldr" hidden></p>
     <p class="thesis" id="thesis"></p>
     <div class="links" id="links"></div>
   </header>
   <div class="fail" id="fail" hidden></div>
+  <section class="ref" id="glossary" hidden></section>
 
   <div class="tracks" role="tablist" id="tracks"></div>
 
@@ -465,12 +473,12 @@ const W = WALK;
 const UI_PRESETS = {
   en: { prev: "← Back", next: "Next →", nextTrack: n => `Next: ${n} →`, replay: "Replay", keys: "Keys: ← →",
         openAt: r => `Open on GitHub ${r}`, open: "Open on GitHub", watch: (t, s) => `Watch ${t}.${s}`, stepLabel: (n, t) => `Step ${n}: ${t}`,
-        concepts: "Concepts", roadmap: "Road to done", unpinned: "unpinned", sep: ": ",
+        tldr: "In short", glossary: "Terms", concepts: "Concepts", roadmap: "Road to done", unpinned: "unpinned", sep: ": ",
         status: { done: "Done", next: "Next", todo: "To do" },
         tags: { fact: "Verified", infer: "Inference", measure: "To measure", draft: "Draft, not decided", schematic: "Schematic" } },
   "zh-TW": { prev: "← 上一步", next: "下一步 →", nextTrack: n => `下一段：${n} →`, replay: "重播動畫", keys: "鍵盤：← →",
         openAt: r => `在 GitHub 開啟 ${r}`, open: "在 GitHub 開啟", watch: (t, s) => `看動畫 ${t}.${s}`, stepLabel: (n, t) => `第 ${n} 步：${t}`,
-        concepts: "觀念速查", roadmap: "完成這項工作的路線", unpinned: "未釘選版本", sep: "：",
+        tldr: "白話版", glossary: "名詞表", concepts: "觀念速查", roadmap: "完成這項工作的路線", unpinned: "未釘選版本", sep: "：",
         status: { done: "完成", next: "下一步", todo: "待做" },
         tags: { fact: "已查證", infer: "推論", measure: "待量測", draft: "設計草稿，尚未決定", schematic: "示意圖" } },
 };
@@ -698,6 +706,7 @@ const storeKey = "walk-pos:" + (W.id || W.title);
 $("eyebrow").textContent = W.eyebrow || "";
 $("h1").textContent = W.title;
 $("thesis").innerHTML = W.thesis || "";
+if (W.tldr) { $("tldr").hidden = false; $("tldr").innerHTML = `<span class="lb">${UI.tldr}</span>${W.tldr}`; }
 $("links").innerHTML = (W.links || []).map(l => `<a href="${esc(l.href)}" target="_blank" rel="noopener">${esc(l.label)}</a>`).join("");
 $("prev").textContent = UI.prev; $("replay").textContent = UI.replay; $("keyhint").textContent = UI.keys;
 TRACKS.forEach((tr, i) => {
@@ -712,6 +721,26 @@ document.addEventListener("keydown", e => {
   if (e.key === "ArrowRight") step(1); else if (e.key === "ArrowLeft") step(-1);
 });
 
+function gotoButton(g) {
+  const b = document.createElement("button"); b.type = "button"; b.className = "goto";
+  b.textContent = UI.watch(g[0] + 1, g[1] + 1);
+  b.addEventListener("click", () => { go(g[0], g[1]); document.querySelector(".player").scrollIntoView({ behavior: "smooth", block: "start" }); });
+  return b;
+}
+
+// ---------- glossary ----------
+if (W.glossary && W.glossary.length) {
+  const s = $("glossary"); s.hidden = false;
+  s.innerHTML = `<h2>${W.glossaryTitle || UI.glossary}</h2>`;
+  const dl = document.createElement("dl"); dl.className = "panel gloss"; s.appendChild(dl);
+  W.glossary.forEach(g => {
+    const dt = document.createElement("dt"); dt.textContent = g.term;
+    const dd = document.createElement("dd"); dd.innerHTML = g.def + " ";
+    if (g.goto) dd.appendChild(gotoButton(g.goto));
+    dl.append(dt, dd);
+  });
+}
+
 // ---------- back matter ----------
 const after = $("after");
 function section(title, intro) {
@@ -725,12 +754,7 @@ if (W.concepts && W.concepts.length) {
   W.concepts.forEach(cd => {
     const d = document.createElement("div"); d.className = "panel card mono";
     d.innerHTML = `<h3>${esc(cd.h)}</h3><p>${cd.p}</p>`;
-    if (cd.goto) {
-      const b = document.createElement("button"); b.type = "button"; b.className = "goto";
-      b.textContent = UI.watch(cd.goto[0] + 1, cd.goto[1] + 1);
-      b.addEventListener("click", () => { go(cd.goto[0], cd.goto[1]); document.querySelector(".player").scrollIntoView({ behavior: "smooth", block: "start" }); });
-      d.appendChild(b);
-    }
+    if (cd.goto) d.appendChild(gotoButton(cd.goto));
     cards.appendChild(d);
   });
 }

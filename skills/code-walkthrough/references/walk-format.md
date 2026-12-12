@@ -13,12 +13,14 @@ const WALK = {
   ui: "en",                          // "en" | "zh-TW": the player's labels
   uiOverrides: {},                   // optional: replace any label (see UI_PRESETS in assets/player.html)
   eyebrow: "owner/repo #123 · area",
+  tldr: "Three to five plain sentences, no identifiers.",   // optional, shown above the thesis
   thesis: "One sentence; <b>bold</b> the mechanism.",
   repoUrl: "https://github.com/owner/repo",
   sha: "full or short commit",       // the pin; the build resolves it to the full SHA
   links: [{ label: "issue #123", href: "https://..." }],
   sources: { /* below */ },
   map: { /* map-design.md */ },
+  glossary: [],                      // optional, shown before the tracks, below
   tracks: [ /* below */ ],
   concepts: [], sections: [], roadmap: [], footnote: "",   // back matter, below
 };
@@ -37,6 +39,15 @@ sources: {
 ```
 
 Keys are short names scenes refer to. Line numbers on the page are the file's real numbers. Slice large files to the part the scenes use: the build warns past 1 MB. `lang` is inferred from the extension (rust, python, js/ts, go, c/cpp/cuda, java/kotlin); set it when the extension says nothing.
+
+## Before the tracks
+
+```js
+tldr: "A user asks to restore the database to last Tuesday. The server says yes and starts. The tool then asks how it is going, and gets an error.",
+glossary: [{ term: "Raft leader", def: "The one master that accepts changes; the others copy its log.", goto: [0, 2] }],  // goto optional, [track, scene], 0-based
+```
+
+`tldr` and glossary `def` are HTML, written to the Sentences and Glossary rules in [writing.md](writing.md). The build rejects a glossary line with no `term` or `def`, or a `goto` that is not a scene, and warns when `tldr` holds a `<code>` span.
 
 ## tracks and scenes
 

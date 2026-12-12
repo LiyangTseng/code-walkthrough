@@ -16,8 +16,24 @@ A track is one story the traveler lives through. Aim for two to four tracks of t
 - **Cite line numbers in the prose** ("line 95 takes the permit") so the reader's eye goes to the highlighted code.
 - **Bold the sentence that connects the step to the thesis**, at most once per scene.
 - **Concrete numbers over adjectives**: "min(32, CPUs + 4), so 12 on 8 cores", not "a limited number".
-- **The concept box teaches the one language or framework idea this scene needs**, at the moment it is needed: RAII where the permit is dropped, `let-else` where it first appears. Assume the reader knows programming but not this language, framework or codebase. Title it with the term; one to three sentences.
+- **The concept box teaches the one language or framework idea this scene needs**, at the moment it is needed: RAII where the permit is dropped, `let-else` where it first appears. Assume the reader knows programming but not this domain, system, language, framework or codebase. Title it with the term; one to three sentences.
 - When a scene mixes tags, mark the inference in the prose ("inference, not measured:").
+
+## Sentences
+
+Write in Simplified Technical English (ASD-STE100), in whatever language the page uses. It applies to `tldr`, glossary lines, scene bodies and back matter:
+
+- **Short sentences, one claim each**: at most about 20 words. Split a sentence at its "and", "which" or semicolon.
+- **Active voice with a named actor**: "the leader master returns the error".
+- **One meaning per term**: the meaning its glossary line gives, under the same word on every scene. A new word reads as a new thing.
+- **Plain word before identifier**: say what a thing is, then its code name: "the error field, `MasterErrorPB error`". After that, either name works.
+- **Define before use**: a term first appears after its glossary line or in the scene that teaches it, as the Gap step planned.
+
+The page opens with two versions of the story. `tldr` comes first: three to five sentences that tell what happens to whom, with no identifiers, file names or `code` spans, so a newcomer can retell it. The `thesis` follows and names the mechanism in the code's own words.
+
+## Glossary
+
+One line per term from the Gap step, in order of first use. `def` is one plain sentence under the rules above. `goto` points at the scene that shows the term at work, when one does. A concept card is for a mechanism the reader will look up again; a glossary line is for a word they need before track 1.
 
 ## Back matter
 
