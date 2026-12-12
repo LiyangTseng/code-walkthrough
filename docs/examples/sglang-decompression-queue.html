@@ -563,28 +563,36 @@ function showCode(code) {
 }
 
 // ---------- map ----------
+// Each track draws on tracks[t].map, or on W.map when it has none. loadMap() swaps the SVG, actors and legend when that changes.
 const NS = "http://www.w3.org/2000/svg";
-const svg = $("stage").querySelector("svg");
-const MAP = W.map || {};
-const ZONES = MAP.zones || {};
-const ACTORS = MAP.actors || [];
+const stage = $("stage");
+const BASE_SVG = stage.innerHTML;          // W.map's SVG, inlined by the build
+const TRACK_SVGS = W.trackSvgs || {};      // track index -> that track's own map.svg text, from the build
+const mapOf = t => W.tracks[t].map || W.map || {};
+let MAP = null, ZONES = {}, ACTORS = [], svg = null, noteEl = null, actorEls = {}, lastPos = {};
 function el(tag, attrs, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
-const dyn = el("g", { id: "dyn" }, svg);
-const noteEl = MAP.note ? el("text", { class: "note", x: MAP.note[0], y: MAP.note[1] }, svg) : null;
-const actorEls = {};
-ACTORS.forEach(a => {
-  const tone = "tone-" + (a.tone || "ink");
-  const n = a.count || 1;
-  const g = el("g", { class: "actor " + (a.kind || "token") }, dyn);
-  for (let j = 0; j < n; j++) {
-    if ((a.kind || "token") === "token") el("circle", { cx: j * 26, cy: 0, r: 12, class: tone }, g);
-    else if (a.kind === "diamond") el("path", { d: `M${j * 20},-8 l8,8 l-8,8 l-8,-8Z`, class: tone }, g);
-    else el("rect", { x: j * 20 - 8, y: -8, width: 16, height: 16, rx: 2, class: tone }, g);
-  }
-  if (a.label) el("text", { x: 0, y: 0 }, g).textContent = a.label;
-  g.style.opacity = 0;
-  actorEls[a.id] = g;
-});
+function loadMap(t) {
+  if (mapOf(t) === MAP) return;
+  MAP = mapOf(t); ZONES = MAP.zones || {}; ACTORS = MAP.actors || []; actorEls = {}; lastPos = {};
+  stage.innerHTML = MAP === W.map ? BASE_SVG : TRACK_SVGS[t] || "";
+  svg = stage.querySelector("svg");
+  const dyn = el("g", { id: "dyn" }, svg);
+  noteEl = MAP.note ? el("text", { class: "note", x: MAP.note[0], y: MAP.note[1] }, svg) : null;
+  ACTORS.forEach(a => {
+    const tone = "tone-" + (a.tone || "ink");
+    const n = a.count || 1;
+    const g = el("g", { class: "actor " + (a.kind || "token") }, dyn);
+    for (let j = 0; j < n; j++) {
+      if ((a.kind || "token") === "token") el("circle", { cx: j * 26, cy: 0, r: 12, class: tone }, g);
+      else if (a.kind === "diamond") el("path", { d: `M${j * 20},-8 l8,8 l-8,8 l-8,-8Z`, class: tone }, g);
+      else el("rect", { x: j * 20 - 8, y: -8, width: 16, height: 16, rx: 2, class: tone }, g);
+    }
+    if (a.label) el("text", { x: 0, y: 0 }, g).textContent = a.label;
+    g.style.opacity = 0;
+    actorEls[a.id] = g;
+  });
+  legend();
+}
 function blank() { const at = {}; ACTORS.forEach(a => at[a.id] = "hidden"); return { at, focus: [], warn: [], glow: [], note: "", meters: [], custom: {} }; }
 function merge(s, p) {
   const o = { at: Object.assign({}, s.at), focus: s.focus, warn: s.warn, glow: s.glow, note: s.note, meters: s.meters, custom: Object.assign({}, s.custom) };
@@ -614,12 +622,12 @@ function resolve(st) {
   });
   return pos;
 }
-const lastPos = {};
 function renderMap(st) {
   const pos = resolve(st);
   ACTORS.forEach(a => {
     const g = actorEls[a.id], xy = pos[a.id];
-    if (xy) { lastPos[a.id] = xy; g.style.transform = `translate(${xy[0]}px, ${xy[1]}px)`; }
+    // an actor's first placement on this map fades in where it stands; later moves slide
+    if (xy) { g.style.transition = lastPos[a.id] ? "" : "opacity .35s"; lastPos[a.id] = xy; g.style.transform = `translate(${xy[0]}px, ${xy[1]}px)`; }
     else if (lastPos[a.id]) g.style.transform = `translate(${lastPos[a.id][0]}px, ${lastPos[a.id][1]}px)`;
     g.style.opacity = xy ? 1 : 0;
     g.classList.toggle("glow", st.glow.includes(a.id));
@@ -631,8 +639,8 @@ function renderMap(st) {
   $("meters").innerHTML = (st.meters || []).map(m => `<div class="meter ${m.tone || ""}"><span class="mk">${esc(m.k)}</span><span class="mv">${esc(m.v)}</span></div>`).join("");
   if (MAP.onFrame) MAP.onFrame(st, svg, { el, NS });
 }
-(function legend() {
-  const L = $("legend");
+function legend() {
+  const L = $("legend"); L.innerHTML = "";
   (MAP.legend || []).forEach(item => {
     const s = document.createElement("span");
     const tone = "tone-" + (item.tone || "ink");
@@ -648,7 +656,7 @@ function renderMap(st) {
     s.innerHTML = `<svg width="16" height="16" aria-hidden="true">${mark}</svg>${item.text}`;
     L.appendChild(s);
   });
-})();
+}
 
 // ---------- player ----------
 const TRACKS = W.tracks;
@@ -690,6 +698,7 @@ function go(t, s) {
   $("next").disabled = last;
   $("next").textContent = s === tr.scenes.length - 1 && !last ? UI.nextTrack(TRACKS[t + 1].name) : UI.next;
   if (sc.code) showCode(sc.code);
+  loadMap(t);
   play();
   if (sc.wire) { try { sc.wire($("nbody")); } catch (e) { fail("scene " + (t + 1) + "." + (s + 1) + " wire(): " + e.message); } }
   try { localStorage.setItem(storeKey, JSON.stringify([t, s])); } catch (e) {}

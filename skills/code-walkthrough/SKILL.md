@@ -35,17 +35,18 @@ Work in a directory outside the user's repository (the scratchpad if there is on
    - **repo**: which folder or module holds what;
    - **language**: features of the language or framework (`let-else`, RAII, SFINAE).
 
-   For each term write one plain sentence and name the scene that will teach it. A term one sentence covers becomes a `glossary` line ([walk-format.md](references/walk-format.md)); a term that needs a mechanism becomes a concept box or its own scenes.
+   For each term write one plain sentence and name the scene that will teach it. A term one sentence covers becomes a `glossary` line ([walk-format.md](references/walk-format.md)); a term that needs a mechanism becomes a concept box or its own scenes; a domain process the thesis depends on (a restore, a batch's life) becomes track 0 ([writing.md](references/writing.md), Tracks).
    Done when every term in the thesis and in every scene title has a glossary line or a scene that teaches it before it is used.
 
 3. **Trace.** Choose the traveler: the smallest concrete thing whose path crosses the place the task changes. Follow it from its entry point to that place, hop by hop, and keep a trace list of `path:lines — what happens — tag`. Read the existing tests that guard the path, and note what they cannot see. Read the code at the pinned commit (`git show <sha>:<path>`), not the working tree.
-   Done when every hop from entry to the change site is a line range you read, and nothing in the thesis rests on a line you did not read.
+   When the Gap step calls for track 0, trace the domain object's lifecycle the same way: one entry per stage, with the line range that performs it.
+   Done when every hop from entry to the change site, and every track 0 stage, is a line range you read, and nothing in the thesis rests on a line you did not read.
 
-4. **Script.** Turn the trace into tracks and scenes, following [writing.md](references/writing.md): the happy path end to end; the task's scenario, where the thesis happens on the map; then, when they earn it, what the tests pin down and a preview of design options.
+4. **Script.** Turn the trace into tracks and scenes, following [writing.md](references/writing.md): track 0 when the Gap step calls for it; the happy path end to end; the task's scenario, where the thesis happens on the map; then, when they earn it, what the tests pin down and a preview of design options.
    Done when each scene has one idea, one code range and its tags, and every term in its title passes the Gap check.
 
-5. **Map.** Draw `map.svg` and declare its zones and actors, following [map-design.md](references/map-design.md).
-   Done when every component the traveler crosses is a region with an id, and every mark on the map has a legend entry.
+5. **Map.** Draw `map.svg` and declare its zones and actors, following [map-design.md](references/map-design.md). One map per track that needs its own.
+   Done when, on every map, each component its track's traveler crosses is a region with an id, and every mark has a legend entry.
 
 6. **Back matter.** Add concept cards, the design options table, the measurement plan, the claim status when others may be on the same task (who commented that they are taking it, which open PRs touch these files), the roadmap whose first item, done, is this page, and an out-of-scope footnote. [writing.md](references/writing.md) covers each.
 

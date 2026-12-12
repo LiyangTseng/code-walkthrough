@@ -2,7 +2,7 @@
 
 `walk.js` declares one object, `const WALK = { ... }`. The build evaluates it, fills in the sources from git, and inlines it into the player. Keep it data plus the optional `wire` and `onFrame` functions; nothing else runs at load. A complete example: [`examples/sglang-decompression-queue/walk.js`](https://github.com/LiyangTseng/code-walkthrough/blob/main/examples/sglang-decompression-queue/walk.js).
 
-Required: `title`, `thesis`, `sources`, `map`, `tracks`. Everything else is optional; leave out what the walkthrough does not use.
+Required: `title`, `thesis`, `sources`, `tracks`, and `map` unless every track has its own. Everything else is optional; leave out what the walkthrough does not use.
 
 Write `body`, `concept` and section HTML as backtick template literals, and write a literal `${` inside them as `\${`: the build evaluates the file, so `${id}` in prose fails with "id is not defined".
 
@@ -53,7 +53,9 @@ glossary: [{ term: "Raft leader", def: "The one master that accepts changes; the
 
 ```js
 tracks: [
-  { name: "One request end to end", scenes: [
+  { name: "One request end to end",
+    map: { /* optional: this track's own map, same shape as WALK.map */ },
+    scenes: [
     { t: "to_bytes reads the whole body into the heap",
       code: { f: "rd", r: [[89, 94], [36, 43]] },   // source key, highlighted ranges
       tags: ["fact"],                                // evidence tags, SKILL.md
@@ -69,6 +71,7 @@ tracks: [
 - The GitHub link above the code spans the first range's start to the last range's end, so list the main range first.
 - `wire(root)` runs each time the scene opens, with the narration element; use it for a calculator (`<div class="calc">` with labelled inputs and a `<div class="calc-out">`).
 - Readers can link a scene as `page.html#2.3` (track 2, scene 3).
+- A track with its own `map` draws on it, with its own `map.svg`, zones, actors and legend; every other track draws on `WALK.map`. Frames name zones, actors and ids of their own track's map. `carry` on a track's first scene needs the previous track to share its map.
 
 ## Back matter
 
