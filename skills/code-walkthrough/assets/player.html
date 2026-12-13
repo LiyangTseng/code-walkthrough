@@ -8,8 +8,10 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600&family=JetBrains+Mono:wght@400;600&family=Noto+Sans+TC:wght@400;500;700&display=swap">
 <style>
-/* code-walkthrough player. Layout: pinned source on the left, animated map + narration on the right, with a draggable divider
-   between them (the split is kept in localStorage for every walkthrough); one column below 1000px.
+/* code-walkthrough player. Layout at >=1000px: a viewport-high workspace with the track tabs as its header row, the source on
+   the left, the animated map top right and the narration bottom right (its controls pinned). Three splitters resize it:
+   code | side, map / narration, and the workspace's bottom edge; the sizes are kept in localStorage for every walkthrough.
+   One column, no splitters, below 1000px.
    Page-specific content comes from the WALK object (walk.js) and the map SVG; this file is shared by every walkthrough. */
 :root {
   --bg: #f1f3f5; --panel: #ffffff; --ink: #19212b; --muted: #5b6574; --line: #d6dce3;
@@ -75,24 +77,38 @@ dl.gloss dd { margin: 0; }
 .tracks button[aria-selected="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
 button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
+.workspace { display: grid; gap: 18px; }
 .player { display: grid; gap: 18px; grid-template-columns: 1fr; grid-template-areas: "side" "code"; }
-/* --split: the code pane's share of the width left after the divider; the default matches the old 1fr : 1.15fr split. */
-@media (min-width: 1000px) { .player { --split: .465; gap: 18px 0; grid-template-columns: minmax(0, calc((100% - 18px) * var(--split))) 18px minmax(0, 1fr);
-  grid-template-areas: "code split side"; align-items: start; } }
-.split { display: none; }
-@media (min-width: 1000px) { .split { grid-area: split; display: block; position: sticky; top: calc(env(safe-area-inset-top, 0px) + 12px); height: calc(100vh - 24px);
-  cursor: col-resize; touch-action: none; border-radius: 6px; } }
+.side { grid-area: side; display: grid; gap: 18px; min-width: 0; align-content: start; }
+/* Splitters: thin bars with a line and a grip; vertical ones sit between columns, horizontal ones between rows. */
+.split { display: none; position: relative; touch-action: none; border-radius: 6px; }
 .split::before { content: ""; position: absolute; inset: 0 auto 0 50%; width: 2px; margin-left: -1px; border-radius: 2px; background: var(--line); transition: background .2s; }
 .split::after { content: ""; position: absolute; top: 50%; left: 50%; width: 6px; height: 36px; margin: -18px 0 0 -3px; border-radius: 3px; background: var(--muted); opacity: .45; transition: opacity .2s, background .2s; }
+.split.h::before { inset: 50% 0 auto 0; width: auto; height: 2px; margin: -1px 0 0 0; }
+.split.h::after { width: 36px; height: 6px; margin: -3px 0 0 -18px; }
 .split:hover::before, .split.drag::before, .split:focus-visible::before { background: var(--accent); }
 .split:hover::after, .split.drag::after, .split:focus-visible::after { background: var(--accent); opacity: 1; }
 .split:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-body.resizing { cursor: col-resize; user-select: none; -webkit-user-select: none; }
-.side { grid-area: side; display: grid; gap: 18px; min-width: 0; align-content: start; }
+body[data-resizing] { user-select: none; -webkit-user-select: none; }
+body[data-resizing="col"] { cursor: col-resize; } body[data-resizing="row"] { cursor: row-resize; }
+@media (min-width: 1000px) {
+  /* --ws-h: the workspace height (set from JS; the default fills the viewport). --split: the code pane's share of the width left
+     after the divider (default = the old 1fr : 1.15fr). --vsplit: the map's share of the side column's height. */
+  .workspace { --ws-h: calc(100vh - 24px); height: var(--ws-h); min-height: 460px; display: flex; flex-direction: column; gap: 0;
+    scroll-margin-top: calc(env(safe-area-inset-top, 0px) + 12px); }
+  .workspace > .tracks { flex: none; margin-bottom: 12px; }
+  .player { --split: .465; flex: 1; min-height: 0; gap: 0; grid-template-columns: minmax(0, calc((100% - 14px) * var(--split))) 14px minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr); grid-template-areas: "code split side"; }
+  .side { --vsplit: .46; gap: 0; min-height: 0; align-content: stretch; grid-template-rows: minmax(0, calc((100% - 14px) * var(--vsplit))) 14px minmax(0, 1fr); }
+  .split { display: block; }
+  #split { grid-area: split; cursor: col-resize; }
+  .split.h { cursor: row-resize; height: 14px; }
+  #wsplit { flex: none; }
+}
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; min-width: 0; }
 
 .code { grid-area: code; display: flex; flex-direction: column; overflow: hidden; }
-@media (min-width: 1000px) { .code { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 12px); max-height: calc(100vh - 24px); } }
+@media (min-width: 1000px) { .code { min-height: 0; } }
 .code-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 10px 14px; border-bottom: 1px solid var(--line); }
 .code-file { font-family: var(--font-mono); font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }
 .code-file b { color: var(--ink); font-weight: 600; }
@@ -110,6 +126,14 @@ body.resizing { cursor: col-resize; user-select: none; -webkit-user-select: none
 .stage { padding: 12px; display: grid; gap: 10px; }
 .stage-scroll { overflow-x: auto; }
 .stage-scroll > svg { display: block; width: 100%; min-width: 600px; height: auto; font-family: var(--font-body); }
+/* In the workspace the map fills its panel and scales to fit both ways (the viewBox keeps its aspect), so it needs no min-width and
+   never scrolls sideways; legend and meters stay below. */
+@media (min-width: 1000px) {
+  .stage { min-height: 0; display: flex; flex-direction: column; overflow: auto; }
+  .stage-scroll { flex: 1 1 auto; min-height: 120px; overflow: auto; }
+  .stage-scroll > svg { height: 100%; min-height: 120px; min-width: 0; }
+  .legend, .meters { flex: none; }
+}
 .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12.5px; color: var(--muted); padding: 0 4px; }
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
 .meters { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -140,6 +164,15 @@ svg .actor.chip text { font-size: 9.5px; }
 .tone-warm { fill: var(--warm); } .tone-cool { fill: var(--cool); } .tone-good { fill: var(--good); } .tone-bad { fill: var(--bad); }
 
 .narr { padding: 18px 20px 20px; display: grid; gap: 12px; }
+.narr-scroll { display: grid; gap: 12px; align-content: start; min-width: 0; }
+/* In the workspace the narration scrolls inside its panel; the head stays on top and the controls stay pinned at the bottom. */
+@media (min-width: 1000px) {
+  .narr { min-height: 0; display: flex; flex-direction: column; padding-bottom: 14px; }
+  .narr-head, .tags, .ctrl { flex: none; }
+  .narr-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-right: 4px; }
+  /* .more: there is text below the fold; fade the bottom edge so the reader sees it before pressing Next. */
+  .narr-scroll.more { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 48px), transparent); }
+}
 .narr-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
 .stepno { font-family: var(--font-mono); font-size: 13px; color: var(--accent); font-weight: 600; }
 .narr h2 { font-size: 21px; font-weight: 700; }
@@ -216,6 +249,7 @@ ol.road li.next .st { color: var(--warm); font-weight: 700; }
   <section class="ref" id="glossary" hidden></section>
   <div id="intro" hidden></div>
 
+  <div class="workspace" id="workspace">
   <div class="tracks" role="tablist" id="tracks"></div>
 
   <div class="player">
@@ -228,18 +262,21 @@ ol.road li.next .st { color: var(--warm); font-weight: 700; }
     </div>
     <div class="split" id="split" role="separator" aria-orientation="vertical" aria-controls="code-body" tabindex="0"></div>
     <div class="side">
-      <div class="panel stage">
+      <div class="panel stage" id="stage-panel">
         <div class="stage-scroll" id="stage">
 @@MAP@@
         </div>
         <div class="legend" id="legend"></div>
         <div class="meters" id="meters" aria-live="polite"></div>
       </div>
+      <div class="split h" id="hsplit" role="separator" aria-orientation="horizontal" aria-controls="stage-panel" tabindex="0"></div>
       <div class="panel narr" aria-live="polite">
         <div class="narr-head"><span class="stepno" id="stepno"></span><h2 id="ntitle"></h2></div>
         <div class="tags" id="ntags"></div>
-        <div class="narr-body" id="nbody"></div>
-        <div class="concept" id="nconcept"></div>
+        <div class="narr-scroll" id="nscroll">
+          <div class="narr-body" id="nbody"></div>
+          <div class="concept" id="nconcept"></div>
+        </div>
         <div class="ctrl">
           <button id="prev" type="button"></button>
           <button id="next" type="button" class="primary"></button>
@@ -249,6 +286,8 @@ ol.road li.next .st { color: var(--warm); font-weight: 700; }
         </div>
       </div>
     </div>
+  </div>
+  <div class="split h" id="wsplit" role="separator" aria-orientation="horizontal" aria-controls="workspace" tabindex="0"></div>
   </div>
 
   <div id="after" class="wrap" style="gap:30px"></div>
@@ -265,12 +304,16 @@ const UI_PRESETS = {
   en: { prev: "← Back", next: "Next →", nextTrack: n => `Next: ${n} →`, replay: "Replay", keys: "Keys: ← →",
         openAt: r => `Open on GitHub ${r}`, open: "Open on GitHub", watch: (t, s) => `Watch ${t}.${s}`, stepLabel: (n, t) => `Step ${n}: ${t}`,
         split: "Drag to resize the code pane (← → keys; double-click resets)",
+        hsplit: "Drag to resize the map and the narration (↑ ↓ keys; double-click resets)",
+        wsplit: "Drag to change the player's height (↑ ↓ keys; double-click fits the screen)",
         tldr: "In short", glossary: "Terms", concepts: "Concepts", roadmap: "Road to done", unpinned: "unpinned", sep: ": ",
         status: { done: "Done", next: "Next", todo: "To do" },
         tags: { fact: "Verified", infer: "Inference", measure: "To measure", draft: "Draft, not decided", schematic: "Schematic" } },
   "zh-TW": { prev: "← 上一步", next: "下一步 →", nextTrack: n => `下一段：${n} →`, replay: "重播動畫", keys: "鍵盤：← →",
         openAt: r => `在 GitHub 開啟 ${r}`, open: "在 GitHub 開啟", watch: (t, s) => `看動畫 ${t}.${s}`, stepLabel: (n, t) => `第 ${n} 步：${t}`,
         split: "拖曳調整程式碼欄寬（可用 ← → 鍵；雙擊還原）",
+        hsplit: "拖曳調整動畫與說明的高度（可用 ↑ ↓ 鍵；雙擊還原）",
+        wsplit: "拖曳調整播放區的高度（可用 ↑ ↓ 鍵；雙擊還原為一個螢幕高）",
         tldr: "白話版", glossary: "名詞表", concepts: "觀念速查", roadmap: "完成這項工作的路線", unpinned: "未釘選版本", sep: "：",
         status: { done: "完成", next: "下一步", todo: "待做" },
         tags: { fact: "已查證", infer: "推論", measure: "待量測", draft: "設計草稿，尚未決定", schematic: "示意圖" } },
@@ -508,6 +551,7 @@ function go(t, s) {
   const last = t === TRACKS.length - 1 && s === tr.scenes.length - 1;
   $("next").disabled = last;
   $("next").textContent = s === tr.scenes.length - 1 && !last ? UI.nextTrack(TRACKS[t + 1].name) : UI.next;
+  $("nscroll").scrollTop = 0; moreHint();
   if (sc.code) showCode(sc.code);
   loadMap(t);
   play();
@@ -521,6 +565,11 @@ function step(d) {
   go(t, s);
 }
 const storeKey = "walk-pos:" + (W.id || W.title);
+// Narration fade: mark #nscroll while part of the scene's text is still below the fold (it scrolls inside its panel in the workspace).
+const nscroll = $("nscroll");
+function moreHint() { nscroll.classList.toggle("more", nscroll.scrollTop + nscroll.clientHeight < nscroll.scrollHeight - 2); }
+nscroll.addEventListener("scroll", moreHint, { passive: true });
+if (window.ResizeObserver) { const ro = new ResizeObserver(moreHint); [nscroll, $("nbody"), $("nconcept")].forEach(e => ro.observe(e)); }
 
 // ---------- header ----------
 $("eyebrow").textContent = W.eyebrow || "";
@@ -537,54 +586,69 @@ $("prev").addEventListener("click", () => step(-1));
 $("next").addEventListener("click", () => step(1));
 $("replay").addEventListener("click", play);
 document.addEventListener("keydown", e => {
-  if (e.target.closest && e.target.closest("input, textarea, select")) return;
+  if (e.target.closest && e.target.closest("input, textarea, select, [role=separator]")) return;
   if (e.key === "ArrowRight") step(1); else if (e.key === "ArrowLeft") step(-1);
 });
 
-// ---------- split: drag (mouse or touch), ←/→ or double-click the divider between the code and the side panel ----------
-// The split is the code pane's share of the player width, the same for every walkthrough; clamped so both sides stay usable.
-const SPLIT_KEY = "walk-split", SPLIT_DEFAULT = .465, CODE_MIN = 320, SIDE_MIN = 480, SPLIT_STEP = .02;
-const player = document.querySelector(".player"), split = $("split");
-let splitWant = SPLIT_DEFAULT;          // what the reader chose; what is shown is that, clamped to the current width
-try { const v = parseFloat(localStorage.getItem(SPLIT_KEY)); if (v > 0 && v < 1) splitWant = v; } catch (e) {}
-function clampSplit(f) {
-  const w = player.clientWidth - 18;
-  const lo = Math.min(.5, CODE_MIN / w), hi = Math.max(.5, 1 - SIDE_MIN / w);
-  return [Math.min(hi, Math.max(lo, f)), lo, hi];
+// ---------- splitters: drag (mouse or touch), arrow keys or double-click the bars between the workspace's panels ----------
+// Each size is a fraction kept in localStorage, the same for every walkthrough. What is shown is the reader's choice clamped to
+// the current window, so the panels stay usable; the choice itself is re-applied when the window grows again.
+const workspace = $("workspace"), player = document.querySelector(".player"), side = document.querySelector(".side");
+const GUTTER = 14;
+function splitter(o) {   // o: el, key, def, step, label, axis ("x" | "y"), range() -> [lo, hi], at(pointerEvent) -> fraction, apply(fraction)
+  const { el } = o, keys = o.axis === "x" ? { ArrowLeft: -1, ArrowRight: 1 } : { ArrowUp: -1, ArrowDown: 1 };
+  let want = o.def;
+  try { const v = parseFloat(localStorage.getItem(o.key)); if (v > 0 && v < 10) want = v; } catch (e) {}
+  const clamp = f => { const [lo, hi] = o.range(); return [Math.min(hi, Math.max(lo, f)), lo, hi]; };
+  function set(f, save) {
+    const [shown, lo, hi] = clamp(f);
+    if (save) { want = shown; try { localStorage.setItem(o.key, shown.toFixed(3)); } catch (e) {} }
+    o.apply(shown);
+    el.setAttribute("aria-valuemin", Math.round(lo * 100)); el.setAttribute("aria-valuemax", Math.round(hi * 100));
+    el.setAttribute("aria-valuenow", Math.round(shown * 100));
+  }
+  el.title = o.label; el.setAttribute("aria-label", o.label);
+  el.addEventListener("pointerdown", e => {
+    if (e.button !== 0) return;
+    e.preventDefault(); el.setPointerCapture(e.pointerId); el.classList.add("drag"); document.body.dataset.resizing = o.axis === "x" ? "col" : "row";
+  });
+  el.addEventListener("pointermove", e => { if (el.hasPointerCapture(e.pointerId)) set(o.at(e), true); });
+  el.addEventListener("lostpointercapture", () => { el.classList.remove("drag"); delete document.body.dataset.resizing; });
+  el.addEventListener("dblclick", () => { want = o.def; set(o.def); try { localStorage.removeItem(o.key); } catch (e) {} });
+  el.addEventListener("keydown", e => {
+    const d = keys[e.key] !== undefined ? keys[e.key] * o.step : { Home: -10, End: 10 }[e.key];
+    if (d === undefined) return;
+    e.preventDefault(); e.stopPropagation();   // arrow keys on a splitter move it, not the scene
+    set(clamp(want)[0] + d, true);
+  });
+  return () => set(want);
 }
-function setSplit(f, save) {
-  const [shown, lo, hi] = clampSplit(f);
-  if (save) { splitWant = shown; try { localStorage.setItem(SPLIT_KEY, shown.toFixed(3)); } catch (e) {} }
-  player.style.setProperty("--split", shown.toFixed(4));
-  split.setAttribute("aria-valuemin", Math.round(lo * 100)); split.setAttribute("aria-valuemax", Math.round(hi * 100));
-  split.setAttribute("aria-valuenow", Math.round(shown * 100));
-}
-split.title = UI.split;
-split.setAttribute("aria-label", UI.split);
-split.addEventListener("pointerdown", e => {
-  if (e.button !== 0) return;
-  e.preventDefault(); split.setPointerCapture(e.pointerId); split.classList.add("drag"); document.body.classList.add("resizing");
-});
-split.addEventListener("pointermove", e => {
-  if (!split.hasPointerCapture(e.pointerId)) return;
-  const r = player.getBoundingClientRect();
-  setSplit((e.clientX - r.left - 9) / (r.width - 18), true);
-});
-split.addEventListener("lostpointercapture", () => { split.classList.remove("drag"); document.body.classList.remove("resizing"); });
-split.addEventListener("dblclick", () => { setSplit(SPLIT_DEFAULT); splitWant = SPLIT_DEFAULT; try { localStorage.removeItem(SPLIT_KEY); } catch (e) {} });
-split.addEventListener("keydown", e => {
-  const d = { ArrowLeft: -SPLIT_STEP, ArrowRight: SPLIT_STEP, Home: -1, End: 1 }[e.key];
-  if (d === undefined) return;
-  e.preventDefault(); e.stopPropagation();   // ←/→ on the divider move it, not the scene
-  setSplit(clampSplit(splitWant)[0] + d, true);
-});
-window.addEventListener("resize", () => setSplit(splitWant));
-setSplit(splitWant);
+// The workspace's height, as a share of the window's height; 1 fills the screen (less a 12px margin above and below).
+const WS_MIN = 460;
+const fitHeight = () => window.innerHeight - 24;
+const refreshHeight = splitter({ el: $("wsplit"), key: "walk-height", def: 1, step: .05, label: UI.wsplit, axis: "y",
+  range: () => [Math.min(1, WS_MIN / fitHeight()), 2.5],
+  at: e => (e.clientY - workspace.getBoundingClientRect().top + GUTTER / 2) / fitHeight(),
+  apply: f => workspace.style.setProperty("--ws-h", Math.round(f * fitHeight()) + "px") });
+// The code pane's share of the player's width; the code pane stays >=320px and the side column >=480px.
+const refreshSplit = splitter({ el: $("split"), key: "walk-split", def: .465, step: .02, label: UI.split, axis: "x",
+  range: () => { const w = player.clientWidth - GUTTER; return [Math.min(.5, 320 / w), Math.max(.5, 1 - 480 / w)]; },
+  at: e => { const r = player.getBoundingClientRect(); return (e.clientX - r.left - GUTTER / 2) / (r.width - GUTTER); },
+  apply: f => player.style.setProperty("--split", f.toFixed(4)) });
+// The map's share of the side column's height; the map stays >=160px and the narration >=220px.
+const refreshMap = splitter({ el: $("hsplit"), key: "walk-split-map", def: .46, step: .03, label: UI.hsplit, axis: "y",
+  range: () => { const h = side.clientHeight - GUTTER; return h > 380 ? [160 / h, 1 - 220 / h] : [.46, .46]; },
+  at: e => { const r = side.getBoundingClientRect(); return (e.clientY - r.top - GUTTER / 2) / (r.height - GUTTER); },
+  apply: f => side.style.setProperty("--vsplit", f.toFixed(4)) });
+function refreshAll() { refreshHeight(); refreshSplit(); refreshMap(); }
+window.addEventListener("resize", refreshAll);
+$("wsplit").addEventListener("pointermove", refreshMap);   // the map/narration clamp follows the workspace as it grows or shrinks
+refreshAll();
 
 function gotoButton(g) {
   const b = document.createElement("button"); b.type = "button"; b.className = "goto";
   b.textContent = UI.watch(g[0] + 1, g[1] + 1);
-  b.addEventListener("click", () => { go(g[0], g[1]); document.querySelector(".player").scrollIntoView({ behavior: "smooth", block: "start" }); });
+  b.addEventListener("click", () => { go(g[0], g[1]); workspace.scrollIntoView({ behavior: "smooth", block: "start" }); });
   return b;
 }
 
@@ -642,7 +706,7 @@ if (W.roadmap && W.roadmap.length) {
 if (W.footnote) { const p = document.createElement("p"); p.className = "foot"; p.innerHTML = W.footnote; after.appendChild(p); }
 fillSnips($("intro")); fillSnips(after);
 document.querySelectorAll(".goto[data-go]").forEach(b => b.addEventListener("click", () => {
-  const [t, s] = b.dataset.go.split(",").map(Number); go(t, s); document.querySelector(".player").scrollIntoView({ behavior: "smooth", block: "start" });
+  const [t, s] = b.dataset.go.split(",").map(Number); go(t, s); workspace.scrollIntoView({ behavior: "smooth", block: "start" });
 }));
 
 // Start at #T.S when the link names a scene (e.g. page.html#2.3), else where this reader left off.
