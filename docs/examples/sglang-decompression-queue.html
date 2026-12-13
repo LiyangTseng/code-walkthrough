@@ -8,7 +8,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600&family=JetBrains+Mono:wght@400;600&family=Noto+Sans+TC:wght@400;500;700&display=swap">
 <style>
-/* code-walkthrough player. Layout: pinned source on the left, animated map + narration on the right; one column below 1000px.
+/* code-walkthrough player. Layout: pinned source on the left, animated map + narration on the right, with a draggable divider
+   between them (the split is kept in localStorage for every walkthrough); one column below 1000px.
    Page-specific content comes from the WALK object (walk.js) and the map SVG; this file is shared by every walkthrough. */
 :root {
   --bg: #f1f3f5; --panel: #ffffff; --ink: #19212b; --muted: #5b6574; --line: #d6dce3;
@@ -49,7 +50,7 @@
 html { scroll-padding-top: env(safe-area-inset-top, 0px); }
 body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.65;
   padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 28px 64px; }
-.wrap { max-width: 1320px; margin: 0 auto; display: grid; gap: 30px; }
+.wrap { max-width: 2400px; margin: 0 auto; display: grid; gap: 30px; }
 a { color: var(--accent); }
 code { font-family: var(--font-mono); font-size: .88em; background: var(--accent-soft); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
 h1, h2, h3 { font-family: var(--font-head); text-wrap: balance; margin: 0; line-height: 1.3; }
@@ -75,7 +76,18 @@ dl.gloss dd { margin: 0; }
 button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 .player { display: grid; gap: 18px; grid-template-columns: 1fr; grid-template-areas: "side" "code"; }
-@media (min-width: 1000px) { .player { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); grid-template-areas: "code side"; align-items: start; } }
+/* --split: the code pane's share of the width left after the divider; the default matches the old 1fr : 1.15fr split. */
+@media (min-width: 1000px) { .player { --split: .465; gap: 18px 0; grid-template-columns: minmax(0, calc((100% - 18px) * var(--split))) 18px minmax(0, 1fr);
+  grid-template-areas: "code split side"; align-items: start; } }
+.split { display: none; }
+@media (min-width: 1000px) { .split { grid-area: split; display: block; position: sticky; top: calc(env(safe-area-inset-top, 0px) + 12px); height: calc(100vh - 24px);
+  cursor: col-resize; touch-action: none; border-radius: 6px; } }
+.split::before { content: ""; position: absolute; inset: 0 auto 0 50%; width: 2px; margin-left: -1px; border-radius: 2px; background: var(--line); transition: background .2s; }
+.split::after { content: ""; position: absolute; top: 50%; left: 50%; width: 6px; height: 36px; margin: -18px 0 0 -3px; border-radius: 3px; background: var(--muted); opacity: .45; transition: opacity .2s, background .2s; }
+.split:hover::before, .split.drag::before, .split:focus-visible::before { background: var(--accent); }
+.split:hover::after, .split.drag::after, .split:focus-visible::after { background: var(--accent); opacity: 1; }
+.split:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+body.resizing { cursor: col-resize; user-select: none; -webkit-user-select: none; }
 .side { grid-area: side; display: grid; gap: 18px; min-width: 0; align-content: start; }
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; min-width: 0; }
 
@@ -214,6 +226,7 @@ ol.road li.next .st { color: var(--warm); font-weight: 700; }
       </div>
       <div class="code-body" id="code-body"></div>
     </div>
+    <div class="split" id="split" role="separator" aria-orientation="vertical" aria-controls="code-body" tabindex="0"></div>
     <div class="side">
       <div class="panel stage">
         <div class="stage-scroll" id="stage">
@@ -482,11 +495,13 @@ const W = WALK;
 const UI_PRESETS = {
   en: { prev: "← Back", next: "Next →", nextTrack: n => `Next: ${n} →`, replay: "Replay", keys: "Keys: ← →",
         openAt: r => `Open on GitHub ${r}`, open: "Open on GitHub", watch: (t, s) => `Watch ${t}.${s}`, stepLabel: (n, t) => `Step ${n}: ${t}`,
+        split: "Drag to resize the code pane (← → keys; double-click resets)",
         tldr: "In short", glossary: "Terms", concepts: "Concepts", roadmap: "Road to done", unpinned: "unpinned", sep: ": ",
         status: { done: "Done", next: "Next", todo: "To do" },
         tags: { fact: "Verified", infer: "Inference", measure: "To measure", draft: "Draft, not decided", schematic: "Schematic" } },
   "zh-TW": { prev: "← 上一步", next: "下一步 →", nextTrack: n => `下一段：${n} →`, replay: "重播動畫", keys: "鍵盤：← →",
         openAt: r => `在 GitHub 開啟 ${r}`, open: "在 GitHub 開啟", watch: (t, s) => `看動畫 ${t}.${s}`, stepLabel: (n, t) => `第 ${n} 步：${t}`,
+        split: "拖曳調整程式碼欄寬（可用 ← → 鍵；雙擊還原）",
         tldr: "白話版", glossary: "名詞表", concepts: "觀念速查", roadmap: "完成這項工作的路線", unpinned: "未釘選版本", sep: "：",
         status: { done: "完成", next: "下一步", todo: "待做" },
         tags: { fact: "已查證", infer: "推論", measure: "待量測", draft: "設計草稿，尚未決定", schematic: "示意圖" } },
@@ -756,6 +771,46 @@ document.addEventListener("keydown", e => {
   if (e.target.closest && e.target.closest("input, textarea, select")) return;
   if (e.key === "ArrowRight") step(1); else if (e.key === "ArrowLeft") step(-1);
 });
+
+// ---------- split: drag (mouse or touch), ←/→ or double-click the divider between the code and the side panel ----------
+// The split is the code pane's share of the player width, the same for every walkthrough; clamped so both sides stay usable.
+const SPLIT_KEY = "walk-split", SPLIT_DEFAULT = .465, CODE_MIN = 320, SIDE_MIN = 480, SPLIT_STEP = .02;
+const player = document.querySelector(".player"), split = $("split");
+let splitWant = SPLIT_DEFAULT;          // what the reader chose; what is shown is that, clamped to the current width
+try { const v = parseFloat(localStorage.getItem(SPLIT_KEY)); if (v > 0 && v < 1) splitWant = v; } catch (e) {}
+function clampSplit(f) {
+  const w = player.clientWidth - 18;
+  const lo = Math.min(.5, CODE_MIN / w), hi = Math.max(.5, 1 - SIDE_MIN / w);
+  return [Math.min(hi, Math.max(lo, f)), lo, hi];
+}
+function setSplit(f, save) {
+  const [shown, lo, hi] = clampSplit(f);
+  if (save) { splitWant = shown; try { localStorage.setItem(SPLIT_KEY, shown.toFixed(3)); } catch (e) {} }
+  player.style.setProperty("--split", shown.toFixed(4));
+  split.setAttribute("aria-valuemin", Math.round(lo * 100)); split.setAttribute("aria-valuemax", Math.round(hi * 100));
+  split.setAttribute("aria-valuenow", Math.round(shown * 100));
+}
+split.title = UI.split;
+split.setAttribute("aria-label", UI.split);
+split.addEventListener("pointerdown", e => {
+  if (e.button !== 0) return;
+  e.preventDefault(); split.setPointerCapture(e.pointerId); split.classList.add("drag"); document.body.classList.add("resizing");
+});
+split.addEventListener("pointermove", e => {
+  if (!split.hasPointerCapture(e.pointerId)) return;
+  const r = player.getBoundingClientRect();
+  setSplit((e.clientX - r.left - 9) / (r.width - 18), true);
+});
+split.addEventListener("lostpointercapture", () => { split.classList.remove("drag"); document.body.classList.remove("resizing"); });
+split.addEventListener("dblclick", () => { setSplit(SPLIT_DEFAULT); splitWant = SPLIT_DEFAULT; try { localStorage.removeItem(SPLIT_KEY); } catch (e) {} });
+split.addEventListener("keydown", e => {
+  const d = { ArrowLeft: -SPLIT_STEP, ArrowRight: SPLIT_STEP, Home: -1, End: 1 }[e.key];
+  if (d === undefined) return;
+  e.preventDefault(); e.stopPropagation();   // ←/→ on the divider move it, not the scene
+  setSplit(clampSplit(splitWant)[0] + d, true);
+});
+window.addEventListener("resize", () => setSplit(splitWant));
+setSplit(splitWant);
 
 function gotoButton(g) {
   const b = document.createElement("button"); b.type = "button"; b.className = "goto";
