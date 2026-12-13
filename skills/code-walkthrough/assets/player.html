@@ -126,11 +126,12 @@ body[data-resizing="col"] { cursor: col-resize; } body[data-resizing="row"] { cu
 .stage { padding: 12px; display: grid; gap: 10px; }
 .stage-scroll { overflow-x: auto; }
 .stage-scroll > svg { display: block; width: 100%; min-width: 600px; height: auto; font-family: var(--font-body); }
-/* In the workspace the map fills its panel and scales to fit both ways (the viewBox keeps its aspect); legend and meters stay below. */
+/* In the workspace the map fills its panel and scales to fit both ways (the viewBox keeps its aspect), so it needs no min-width and
+   never scrolls sideways; legend and meters stay below. */
 @media (min-width: 1000px) {
   .stage { min-height: 0; display: flex; flex-direction: column; overflow: auto; }
   .stage-scroll { flex: 1 1 auto; min-height: 120px; overflow: auto; }
-  .stage-scroll > svg { height: 100%; min-height: 120px; }
+  .stage-scroll > svg { height: 100%; min-height: 120px; min-width: 0; }
   .legend, .meters { flex: none; }
 }
 .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12.5px; color: var(--muted); padding: 0 4px; }
@@ -169,6 +170,8 @@ svg .actor.chip text { font-size: 9.5px; }
   .narr { min-height: 0; display: flex; flex-direction: column; padding-bottom: 14px; }
   .narr-head, .tags, .ctrl { flex: none; }
   .narr-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-right: 4px; }
+  /* .more: there is text below the fold; fade the bottom edge so the reader sees it before pressing Next. */
+  .narr-scroll.more { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 48px), transparent); }
 }
 .narr-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
 .stepno { font-family: var(--font-mono); font-size: 13px; color: var(--accent); font-weight: 600; }
@@ -548,7 +551,7 @@ function go(t, s) {
   const last = t === TRACKS.length - 1 && s === tr.scenes.length - 1;
   $("next").disabled = last;
   $("next").textContent = s === tr.scenes.length - 1 && !last ? UI.nextTrack(TRACKS[t + 1].name) : UI.next;
-  $("nscroll").scrollTop = 0;
+  $("nscroll").scrollTop = 0; moreHint();
   if (sc.code) showCode(sc.code);
   loadMap(t);
   play();
@@ -562,6 +565,11 @@ function step(d) {
   go(t, s);
 }
 const storeKey = "walk-pos:" + (W.id || W.title);
+// Narration fade: mark #nscroll while part of the scene's text is still below the fold (it scrolls inside its panel in the workspace).
+const nscroll = $("nscroll");
+function moreHint() { nscroll.classList.toggle("more", nscroll.scrollTop + nscroll.clientHeight < nscroll.scrollHeight - 2); }
+nscroll.addEventListener("scroll", moreHint, { passive: true });
+if (window.ResizeObserver) { const ro = new ResizeObserver(moreHint); [nscroll, $("nbody"), $("nconcept")].forEach(e => ro.observe(e)); }
 
 // ---------- header ----------
 $("eyebrow").textContent = W.eyebrow || "";
