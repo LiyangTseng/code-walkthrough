@@ -58,8 +58,9 @@ Work in a directory outside the user's repository (the scratchpad if there is on
 
    It pulls each source from git at the pinned commit, rejects ranges, zones and ids that do not exist, and prints the **fact-check list**: every `fact` scene with the lines it cites. A passing build proves only that the ranges exist, not that they are the right lines. Re-open each range and confirm the scene claims only what those lines show; fix the range, retag, or rewrite every scene that does not match.
    Then look at the page. With a browser at hand, step through every scene (`page.html#2.3` opens track 2, scene 3; headless Chrome's `--screenshot` works too) and check that each frame puts the actors where the narration says they are.
+   For a Chinese page, give the prose one editing pass with the checklist in [writing-zh.md](references/writing-zh.md) (Editing pass): copy `walk.js` to `walk.before.js`, edit wording only, keeping every fact, number, line number, `<code>` span, id, tag and level of certainty, then run `node <skill>/scripts/check-rewrite.mjs walk.before.js walk.js` and rebuild.
    Every part of the page lives in `walk.js`: background in `intro`, cited code in snippets. To add to a page, change `walk.js` and rebuild; the built HTML is output only.
-   Done when the build passes with no "cited but not shown" warning, every entry on the fact-check list is confirmed, and every scene's map matches its narration.
+   Done when the build passes with no "cited but not shown" warning, every entry on the fact-check list is confirmed, every scene's map matches its narration, and on a Chinese page `check-rewrite.mjs` reports no difference you did not intend.
 
 8. **Deliver.** Publish the built HTML as an artifact when an artifact tool is available; otherwise give the user the file path to open in a browser. Reply with the thesis, the link, and the roadmap's next step. Keep `walk.js` and `map.svg`: rebuilding against a newer commit is how the page follows the code.
 
@@ -78,4 +79,4 @@ Done when the build passes with no "cited but not shown" warning, the fact-check
 
 ## Language
 
-Write the page in the user's language. `ui: "zh-TW"` or `ui: "en"` picks the player's built-in labels; `uiOverrides` replaces any of them for another language.
+Write the page in the user's language; for Chinese, follow [writing-zh.md](references/writing-zh.md). `ui: "zh-TW"` or `ui: "en"` picks the player's built-in labels; `uiOverrides` replaces any of them for another language.

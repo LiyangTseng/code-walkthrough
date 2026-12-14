@@ -53,6 +53,9 @@ html { scroll-padding-top: env(safe-area-inset-top, 0px); }
 body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.65;
   padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 28px 64px; }
 .wrap { max-width: 2400px; margin: 0 auto; display: grid; gap: 30px; }
+/* One column that may shrink below its content: without minmax(0, 1fr) a long line in a snippet sets the grid's min-content width,
+   so the prose beside it stops wrapping and runs off the screen. The snippet scrolls inside .snip-body instead. */
+.wrap, #intro, section.ref { grid-template-columns: minmax(0, 1fr); }
 a { color: var(--accent); }
 code { font-family: var(--font-mono); font-size: .88em; background: var(--accent-soft); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
 h1, h2, h3 { font-family: var(--font-head); text-wrap: balance; margin: 0; line-height: 1.3; }

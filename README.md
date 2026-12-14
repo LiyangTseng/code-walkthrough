@@ -62,12 +62,15 @@ GitHub Pages serves `docs/`, so the rebuilt page goes live when it is pushed.
 ```
 skills/code-walkthrough/
   SKILL.md              the workflow and the evidence tags
-  references/           walk.js format, map design, writing the scenes
+  references/           walk.js format, map design, writing the scenes (English and Chinese)
   assets/player.html    the player every page is built on
   scripts/build.mjs     pulls pinned sources, checks the walk, writes the page
+  scripts/check-rewrite.mjs  checks that a prose rewrite kept every code span and number
 examples/               walkthroughs to read and copy
 ```
 
 ## License
 
 MIT. The example quotes sglang source, which is Apache-2.0.
+
+The Chinese editing checklist in `skills/code-walkthrough/references/writing-zh.md` is adapted, in condensed form, from [op7418/humanizer-zh](https://github.com/op7418/humanizer-zh) (MIT, commit `f4518a8eab97b8bfebc66a89d34320a89bef6930`).

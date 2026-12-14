@@ -60,3 +60,5 @@ GitHub Pages 會發布 `docs/` 目錄，所以重建後的頁面 push 上去就�
 ## 授權
 
 MIT。範例引用了 sglang 的原始碼，該專案為 Apache-2.0。
+
+`skills/code-walkthrough/references/writing-zh.md` 的中文修稿清單，是從 [op7418/humanizer-zh](https://github.com/op7418/humanizer-zh)（MIT，commit `f4518a8eab97b8bfebc66a89d34320a89bef6930`）濃縮改寫而來。
