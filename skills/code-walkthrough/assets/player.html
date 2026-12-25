@@ -116,6 +116,14 @@ body[data-resizing="col"] { cursor: col-resize; } body[data-resizing="row"] { cu
 .code-body { position: relative; overflow: auto; background: var(--code-bg); font-family: var(--font-mono); font-size: 12.5px; line-height: 1.6; max-height: 520px; padding: 8px 0; }
 @media (min-width: 1000px) { .code-body { max-height: none; flex: 1; } }
 .ln { display: grid; grid-template-columns: 50px auto; white-space: pre; border-left: 3px solid transparent; transition: background .25s; }
+.code-body, .snip-body { tab-size: 4; -moz-tab-size: 4; }
+/* Wrap mode (default; toggled by the code pane's button or Alt+Z, kept in localStorage): long lines wrap inside the pane. */
+body.wrap .ln { grid-template-columns: 50px minmax(0, 1fr); }
+body.wrap .snip-body .ln { grid-template-columns: 44px minmax(0, 1fr); }
+body.wrap .ln .tx { white-space: pre-wrap; overflow-wrap: anywhere; }
+.code-tools { display: flex; align-items: center; gap: 10px; }
+#code-wrap { font: inherit; font-size: 12px; border: 1px solid var(--line); background: var(--panel); color: var(--muted); padding: 2px 10px; border-radius: 999px; cursor: pointer; white-space: nowrap; }
+#code-wrap[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
 .ln .no { color: var(--c); text-align: right; padding-right: 12px; user-select: none; opacity: .75; }
 .ln .tx { padding-right: 16px; }
 .ln.on { background: var(--hl); border-left-color: var(--accent); }
@@ -256,7 +264,7 @@ ol.road li.next .st { color: var(--warm); font-weight: 700; }
     <div class="panel code">
       <div class="code-head">
         <div class="code-file" id="code-file"></div>
-        <a id="code-gh" target="_blank" rel="noopener"></a>
+        <div class="code-tools"><button id="code-wrap" type="button"></button><a id="code-gh" target="_blank" rel="noopener"></a></div>
       </div>
       <div class="code-body" id="code-body"></div>
     </div>
@@ -306,6 +314,7 @@ const UI_PRESETS = {
         split: "Drag to resize the code pane (← → keys; double-click resets)",
         hsplit: "Drag to resize the map and the narration (↑ ↓ keys; double-click resets)",
         wsplit: "Drag to change the player's height (↑ ↓ keys; double-click fits the screen)",
+        wrap: "Wrap", wrapTip: "Wrap long lines (Alt+Z)",
         tldr: "In short", glossary: "Terms", concepts: "Concepts", roadmap: "Road to done", unpinned: "unpinned", sep: ": ",
         status: { done: "Done", next: "Next", todo: "To do" },
         tags: { fact: "Verified", infer: "Inference", measure: "To measure", draft: "Draft, not decided", schematic: "Schematic" } },
@@ -314,6 +323,7 @@ const UI_PRESETS = {
         split: "拖曳調整程式碼欄寬（可用 ← → 鍵；雙擊還原）",
         hsplit: "拖曳調整動畫與說明的高度（可用 ↑ ↓ 鍵；雙擊還原）",
         wsplit: "拖曳調整播放區的高度（可用 ↑ ↓ 鍵；雙擊還原為一個螢幕高）",
+        wrap: "自動換行", wrapTip: "長行自動換行（Alt+Z）",
         tldr: "白話版", glossary: "名詞表", concepts: "觀念速查", roadmap: "完成這項工作的路線", unpinned: "未釘選版本", sep: "：",
         status: { done: "完成", next: "下一步", todo: "待做" },
         tags: { fact: "已查證", infer: "推論", measure: "待量測", draft: "設計草稿，尚未決定", schematic: "示意圖" } },
@@ -585,8 +595,18 @@ TRACKS.forEach((tr, i) => {
 $("prev").addEventListener("click", () => step(-1));
 $("next").addEventListener("click", () => step(1));
 $("replay").addEventListener("click", play);
+// Line wrap: on by default; the reader's choice is kept for every walkthrough.
+function setWrap(on, save) {
+  document.body.classList.toggle("wrap", on);
+  const btn = $("code-wrap"); btn.setAttribute("aria-pressed", String(on));
+  if (save) { try { localStorage.setItem("walk.wrap", on ? "1" : "0"); } catch (e) {} }
+}
+$("code-wrap").textContent = UI.wrap; $("code-wrap").title = UI.wrapTip;
+$("code-wrap").addEventListener("click", () => setWrap(!document.body.classList.contains("wrap"), true));
+{ let on = true; try { on = localStorage.getItem("walk.wrap") !== "0"; } catch (e) {} setWrap(on, false); }
 document.addEventListener("keydown", e => {
   if (e.target.closest && e.target.closest("input, textarea, select, [role=separator]")) return;
+  if (e.altKey && e.code === "KeyZ") { e.preventDefault(); setWrap(!document.body.classList.contains("wrap"), true); return; }
   if (e.key === "ArrowRight") step(1); else if (e.key === "ArrowLeft") step(-1);
 });
 
