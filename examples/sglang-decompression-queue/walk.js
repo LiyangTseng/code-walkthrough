@@ -20,6 +20,18 @@ const WALK = {
     app: { path: "rust/sglang-server/src/api_server/http/app.rs", lines: [176, 221] },
   },
 
+  overview: {
+    json: "overview.json", svg: "overview.svg",
+    intro: "The queue this page is about sits in the HTTP server, before a request reaches anything else. Not drawn: the multimodal, gRPC and multi-node paths.",
+    parts: {
+      client: { text: "Any HTTP client of the server.", infer: true },
+      http: { text: "Runs log, auth and decompression around the request handler.", goto: [0, 0] },
+      tm: { text: "Turns text into tokens on the way in and tokens into text on the way out." },
+      sched: { text: "Drains new requests from an in-process queue." },
+      text: { text: "The answer returns on the channel the handler created when it submitted the request." },
+    },
+  },
+
   map: {
     svg: "map.svg",
     note: [196, 410],

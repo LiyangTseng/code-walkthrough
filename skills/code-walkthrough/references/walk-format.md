@@ -51,6 +51,19 @@ glossary: [{ term: "Raft leader", def: "The one master that accepts changes; the
 `tldr` and glossary `def` are HTML, written to the Sentences and Glossary rules in [writing.md](writing.md). The build rejects a glossary line with no `term` or `def`, or a `goto` that is not a scene, and warns when `tldr` holds a `<code>` span.
 
 ```js
+overview: {
+  json: "overview.json", svg: "overview.svg",   // archify's source and its SVG export, beside walk.js
+  intro: "One write and one read. Not drawn: merges.",   // title optional
+  parts: {                                      // by component or connection id; all fields optional
+    client: { text: "Sends the SQL.", infer: true },
+    sink: { text: "Each INSERT creates one.", goto: [0, 0] },   // a click on it opens the scene
+  },
+},
+```
+
+`overview` is the system overview ([map-design.md](map-design.md), System overview); it renders before `intro`, with a folded list of the code behind each box and arrow. The build takes the cited lines from git and adds them to the fact-check list. It rejects a component without `sources` or a connection without `citations` unless its part says `infer: true`, a `revision` that is not the page's `sha`, and an SVG that does not match the JSON.
+
+```js
 intro: [{ title: "Background: point-in-time restore", intro: "One plain sentence under the title.",
           html: `<p>The master records the restore in catalog_manager.cc:410-418:</p>
 <pre class="snip" data-src="cm" data-r="410-418"></pre>` }],

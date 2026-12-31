@@ -141,6 +141,47 @@ const isScene = g => Array.isArray(g) && W.tracks[g[0]] && W.tracks[g[0]].scenes
   if (g.goto && !isScene(g.goto)) err(`glossary ${i + 1} "${g.term}": goto ${g.goto} is not a scene`);
 });
 
+// ---------- system overview ----------
+// WALK.overview: { json, svg, parts: { <id>: { text, goto, infer } } }. json is the archify architecture source, svg its export. Every component and connection
+// must cite code at the pinned commit (archify's sources and citations) or have infer: true in parts. The cited lines join the page's sources.
+if (!W.overview) warn("no overview: every page gets one unless the archify skill is not installed (SKILL.md, step 5)");
+else {
+  const O = W.overview, read = k => { try { return readFileSync(resolve(walkDir, O[k]), "utf8"); } catch { err(`overview: cannot read ${k} "${O[k]}"`); return ""; } };
+  let J = {};
+  try { J = JSON.parse(read("json") || "{}"); } catch (e) { err(`overview: ${O.json}: ${e.message}`); }
+  // The page loads its own fonts, and @font-face does nothing inside a shadow root: drop the 120 KB of embedded ones.
+  O.svgText = read("svg").replace(/<\?xml[^>]*>\s*/, "").replace(/@font-face\s*{[^}]*}/g, "");
+  if (O.svgText && !/^\s*<svg[\s>]/.test(O.svgText)) err(`overview: ${O.svg} must start with <svg`);
+  if (/<script|<foreignObject|\son[a-z]+=/i.test(O.svgText)) err(`overview: ${O.svg} holds a script or an event handler; export it with archify's export-svg.mjs`);
+  const rev = ((J.meta || {}).repository || {}).revision;
+  if (pinned && rev !== W.sha) err(`overview: ${O.json} is pinned at ${rev || "no revision"}, the page at ${W.sha}`);
+  const label = Object.fromEntries((J.components || []).map(c => [c.id, c.label]));
+  const items = [...(J.components || []).map(c => ({ id: c.id, name: c.label, sub: c.sublabel, detail: c.detail, refs: c.sources })),
+    ...(J.connections || []).map((c, i) => ({ id: c.id || `connection ${i + 1}`, edge: true, name: `${label[c.from]} → ${label[c.to]}`, sub: c.label, detail: c.detail, refs: c.citations }))];
+  const given = O.parts || {}, ids = new Set(items.map(x => x.id));
+  for (const id of Object.keys(given)) if (!ids.has(id)) err(`overview.parts: "${id}" is not a component or connection id in ${O.json}`);
+  O.parts = items.map(({ sub, detail, ...x }) => {
+    const at = `overview ${x.id} "${x.name}"`, { text = sub || "", goto: go, infer = false } = given[x.id] || {};
+    if (detail) warn(`${at}: archify prints "detail" as a list under the drawing; move it to overview.parts.${x.id}.text and export again`);
+    if (O.svgText && !O.svgText.includes(`data-${x.edge ? "edge" : "node"}-id="${x.id}"`)) err(`${at}: not in ${O.svg}; export it again`);
+    if (go && !isScene(go)) err(`${at}: goto ${go} is not a scene`);
+    if (!(x.refs || []).length && !infer) err(`${at}: needs ${x.edge ? "citations" : "sources"} in ${O.json}, or infer: true in overview.parts`);
+    const refs = (x.refs || []).map(({ path, line, end_line = line }) => {
+      const f = `ov:${path}:${line}-${end_line}`;
+      if (!sources[f]) {
+        let lines;
+        try { lines = (pinned ? git("show", `${W.sha}:${path}`) : readFileSync(resolve(repo, path), "utf8")).split("\n"); }
+        catch { err(`${at}: cannot read ${path}`); return null; }
+        if (!(line >= 1 && line <= end_line && end_line <= lines.length)) { err(`${at}: ${path}:${line}-${end_line} is outside the file`); return null; }
+        sources[f] = { path, start: line, end: end_line, text: lines.slice(line - 1, end_line).join("\n"), unpinned: !pinned };
+      }
+      return { f, r: line === end_line ? `${line}` : `${line}-${end_line}` };
+    }).filter(Boolean);
+    if (!infer && refs.length) factList.push(`${at}: ${text}\n      ${refs.map(r => `${sources[r.f].path}:${r.r}`).join("\n      ")}`);
+    return { ...x, text, refs, goto: go, infer };
+  });
+}
+
 // ---------- snippets and citations ----------
 // An HTML field may hold <pre class="snip" data-src="key" data-r="a-b"></pre>; the player fills it from the sources.
 // A file.ext:N or file.ext:a-b citation in a field must be shown in the same scope: a snip in that field or, in a
@@ -206,6 +247,7 @@ const html = template
   .replace("@@TITLE@@", () => escAttr(W.title))
   .replace("@@MAP@@", () => baseMap ? baseMap.svgText : "")
   .replace("@@WALK@@", () => `${walkSrc}\n;WALK.sha = ${JSON.stringify(W.sha || "")};\nWALK.sources = ${json};` +
+    (W.overview ? `\nObject.assign(WALK.overview, ${JSON.stringify({ svgText: W.overview.svgText, parts: W.overview.parts }).replace(/<\//g, "<\\/")});` : "") +
     (Object.keys(trackSvgs).length ? `\nWALK.trackSvgs = ${JSON.stringify(trackSvgs).replace(/<\//g, "<\\/")};` : ""));
 writeFileSync(out, html);
 

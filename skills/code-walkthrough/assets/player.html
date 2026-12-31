@@ -53,6 +53,9 @@ html { scroll-padding-top: env(safe-area-inset-top, 0px); }
 body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.65;
   padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 28px 64px; }
 .wrap { max-width: 2400px; margin: 0 auto; display: grid; gap: 30px; }
+/* One column that may shrink below its content: without minmax(0, 1fr) a long line in a snippet sets the grid's min-content width,
+   so the prose beside it stops wrapping and runs off the screen. The snippet scrolls inside .snip-body instead. */
+.wrap, #intro, section.ref { grid-template-columns: minmax(0, 1fr); }
 a { color: var(--accent); }
 code { font-family: var(--font-mono); font-size: .88em; background: var(--accent-soft); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
 h1, h2, h3 { font-family: var(--font-head); text-wrap: balance; margin: 0; line-height: 1.3; }
@@ -116,6 +119,14 @@ body[data-resizing="col"] { cursor: col-resize; } body[data-resizing="row"] { cu
 .code-body { position: relative; overflow: auto; background: var(--code-bg); font-family: var(--font-mono); font-size: 12.5px; line-height: 1.6; max-height: 520px; padding: 8px 0; }
 @media (min-width: 1000px) { .code-body { max-height: none; flex: 1; } }
 .ln { display: grid; grid-template-columns: 50px auto; white-space: pre; border-left: 3px solid transparent; transition: background .25s; }
+.code-body, .snip-body { tab-size: 4; -moz-tab-size: 4; }
+/* Wrap mode (default; toggled by the code pane's button or Alt+Z, kept in localStorage): long lines wrap inside the pane. */
+body.wrap .ln { grid-template-columns: 50px minmax(0, 1fr); }
+body.wrap .snip-body .ln { grid-template-columns: 44px minmax(0, 1fr); }
+body.wrap .ln .tx { white-space: pre-wrap; overflow-wrap: anywhere; }
+.code-tools { display: flex; align-items: center; gap: 10px; }
+#code-wrap { font: inherit; font-size: 12px; border: 1px solid var(--line); background: var(--panel); color: var(--muted); padding: 2px 10px; border-radius: 999px; cursor: pointer; white-space: nowrap; }
+#code-wrap[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
 .ln .no { color: var(--c); text-align: right; padding-right: 12px; user-select: none; opacity: .75; }
 .ln .tx { padding-right: 16px; }
 .ln.on { background: var(--hl); border-left-color: var(--accent); }
@@ -209,6 +220,13 @@ svg .actor.chip text { font-size: 9.5px; }
 .hint { font-size: 12px; color: var(--muted); }
 
 #intro { display: grid; gap: 30px; max-width: 920px; }
+/* The system overview: archify's SVG in a shadow root, and the folded list of the code behind each box and arrow. */
+.ov { overflow-x: auto; }
+.ov-code > summary { cursor: pointer; padding: 10px 16px; font-size: 14px; }
+.ov-code ul { list-style: none; margin: 0; padding: 0 16px 6px; font-size: 14px; }
+.ov-code li { padding: 8px 0; border-top: 1px solid var(--line); min-width: 0; }
+.ov-code li summary { cursor: pointer; font-family: var(--font-mono); font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.ov-code .snip { margin: 6px 0 4px; }
 section.ref { display: grid; gap: 14px; }
 section.ref > h2 { font-size: 22px; }
 section.ref > p { margin: 0; max-width: 76ch; color: var(--muted); }
@@ -224,7 +242,7 @@ td .g, .g { color: var(--good); font-weight: 600; } td .b, .b { color: var(--bad
 .card.mono h3 { font-family: var(--font-mono); font-weight: 600; }
 .card p, .card .cp { margin: 0; font-size: 14px; min-width: 0; }
 .card ul { margin: 0; padding-left: 18px; font-size: 14px; }
-.card .goto, .gloss .goto { font: inherit; font-size: 12.5px; justify-self: start; background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer; text-decoration: underline; }
+.card .goto, .gloss .goto, .ov-code .goto { font: inherit; font-size: 12.5px; justify-self: start; background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer; text-decoration: underline; }
 ol.road { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; counter-reset: r; max-width: 920px; }
 ol.road li { counter-increment: r; display: grid; grid-template-columns: 34px 1fr auto; gap: 10px; align-items: baseline; padding: 10px 14px; }
 ol.road li::before { content: counter(r); font-family: var(--font-mono); font-weight: 600; color: var(--muted); }
@@ -256,7 +274,7 @@ ol.road li.next .st { color: var(--warm); font-weight: 700; }
     <div class="panel code">
       <div class="code-head">
         <div class="code-file" id="code-file"></div>
-        <a id="code-gh" target="_blank" rel="noopener"></a>
+        <div class="code-tools"><button id="code-wrap" type="button"></button><a id="code-gh" target="_blank" rel="noopener"></a></div>
       </div>
       <div class="code-body" id="code-body"></div>
     </div>
@@ -306,7 +324,8 @@ const UI_PRESETS = {
         split: "Drag to resize the code pane (← → keys; double-click resets)",
         hsplit: "Drag to resize the map and the narration (↑ ↓ keys; double-click resets)",
         wsplit: "Drag to change the player's height (↑ ↓ keys; double-click fits the screen)",
-        tldr: "In short", glossary: "Terms", concepts: "Concepts", roadmap: "Road to done", unpinned: "unpinned", sep: ": ",
+        wrap: "Wrap", wrapTip: "Wrap long lines (Alt+Z)",
+        overview: "Where this lives", overviewCode: "Code behind each box and arrow", tldr: "In short", glossary: "Terms", concepts: "Concepts", roadmap: "Road to done", unpinned: "unpinned", sep: ": ",
         status: { done: "Done", next: "Next", todo: "To do" },
         tags: { fact: "Verified", infer: "Inference", measure: "To measure", draft: "Draft, not decided", schematic: "Schematic" } },
   "zh-TW": { prev: "← 上一步", next: "下一步 →", nextTrack: n => `下一段：${n} →`, replay: "重播動畫", keys: "鍵盤：← →",
@@ -314,7 +333,8 @@ const UI_PRESETS = {
         split: "拖曳調整程式碼欄寬（可用 ← → 鍵；雙擊還原）",
         hsplit: "拖曳調整動畫與說明的高度（可用 ↑ ↓ 鍵；雙擊還原）",
         wsplit: "拖曳調整播放區的高度（可用 ↑ ↓ 鍵；雙擊還原為一個螢幕高）",
-        tldr: "白話版", glossary: "名詞表", concepts: "觀念速查", roadmap: "完成這項工作的路線", unpinned: "未釘選版本", sep: "：",
+        wrap: "自動換行", wrapTip: "長行自動換行（Alt+Z）",
+        overview: "系統全貌", overviewCode: "圖上每個方塊與箭頭的程式碼", tldr: "白話版", glossary: "名詞表", concepts: "觀念速查", roadmap: "完成這項工作的路線", unpinned: "未釘選版本", sep: "：",
         status: { done: "完成", next: "下一步", todo: "待做" },
         tags: { fact: "已查證", infer: "推論", measure: "待量測", draft: "設計草稿，尚未決定", schematic: "示意圖" } },
 };
@@ -585,8 +605,18 @@ TRACKS.forEach((tr, i) => {
 $("prev").addEventListener("click", () => step(-1));
 $("next").addEventListener("click", () => step(1));
 $("replay").addEventListener("click", play);
+// Line wrap: on by default; the reader's choice is kept for every walkthrough.
+function setWrap(on, save) {
+  document.body.classList.toggle("wrap", on);
+  const btn = $("code-wrap"); btn.setAttribute("aria-pressed", String(on));
+  if (save) { try { localStorage.setItem("walk.wrap", on ? "1" : "0"); } catch (e) {} }
+}
+$("code-wrap").textContent = UI.wrap; $("code-wrap").title = UI.wrapTip;
+$("code-wrap").addEventListener("click", () => setWrap(!document.body.classList.contains("wrap"), true));
+{ let on = true; try { on = localStorage.getItem("walk.wrap") !== "0"; } catch (e) {} setWrap(on, false); }
 document.addEventListener("keydown", e => {
   if (e.target.closest && e.target.closest("input, textarea, select, [role=separator]")) return;
+  if (e.altKey && e.code === "KeyZ") { e.preventDefault(); setWrap(!document.body.classList.contains("wrap"), true); return; }
   if (e.key === "ArrowRight") step(1); else if (e.key === "ArrowLeft") step(-1);
 });
 
@@ -671,6 +701,43 @@ function section(title, intro, parent) {
   const s = document.createElement("section"); s.className = "ref";
   s.innerHTML = `<h2>${title}</h2>` + (intro ? `<p>${intro}</p>` : "");
   (parent || after).appendChild(s); return s;
+}
+// ---------- system overview: archify's SVG, first in #intro ----------
+// The SVG brings about 80 KB of its own CSS, so it lives in a shadow root and neither side restyles the other. Its colors follow the
+// data-theme on its root, which is kept in step with the page. A node or arrow with a goto opens that scene.
+if (W.overview) {
+  const O = W.overview, s = section(O.title || UI.overview, O.intro, $("intro")); $("intro").hidden = false;
+  const box = document.createElement("div"); box.className = "panel ov"; s.appendChild(box);
+  const root = box.attachShadow({ mode: "open" }); root.innerHTML = O.svgText;
+  const pic = root.querySelector("svg");
+  const back = pic.querySelector(':scope > rect[fill^="#"]'); if (back) back.remove();   // the export's backdrop, one theme's color
+  pic.style.cssText += ";display:block;width:100%;min-width:760px;height:auto";
+  const dark = window.matchMedia("(prefers-color-scheme: dark)");
+  const paint = () => { pic.dataset.theme = document.documentElement.dataset.theme || (dark.matches ? "dark" : "light"); };
+  paint(); dark.addEventListener("change", paint);
+  new MutationObserver(paint).observe(document.documentElement, { attributeFilter: ["data-theme"] });
+  const css = document.createElement("style");
+  css.textContent = "[data-jump] { cursor: pointer; } [data-jump]:hover, [data-jump]:focus-visible { outline: 2px solid var(--backend-stroke); outline-offset: 3px; border-radius: 6px; }";
+  root.appendChild(css);
+  root.querySelectorAll("[data-node-id]").forEach(n => ["tabindex", "role", "aria-label", "aria-pressed"].forEach(a => n.removeAttribute(a)));   // archify's viewer actions, absent here
+  const list = document.createElement("details"); list.className = "panel ov-code"; s.appendChild(list);
+  list.innerHTML = `<summary>${UI.overviewCode}</summary><ul></ul>`;
+  O.parts.forEach(p => {
+    const li = document.createElement("li");
+    li.innerHTML = `<b>${esc(p.name)}</b>${p.text ? UI.sep + esc(p.text) : ""} ` + (!p.infer ? "" : `<span class="tag infer">${UI.tags.infer}</span> `);
+    if (p.goto) li.appendChild(gotoButton(p.goto));
+    p.refs.forEach(r => li.insertAdjacentHTML("beforeend",
+      `<details><summary>${esc(SRC[r.f].path.split("/").pop())}:${r.r}</summary><pre class="snip" data-src="${r.f}" data-r="${r.r}"></pre></details>`));
+    list.lastElementChild.appendChild(li);
+    if (!p.goto) return;
+    const open = () => { go(p.goto[0], p.goto[1]); workspace.scrollIntoView({ behavior: "smooth", block: "start" }); };
+    root.querySelectorAll(`g[data-${p.edge ? "edge" : "node"}-id="${CSS.escape(p.id)}"]`).forEach(g => {
+      g.dataset.jump = ""; g.setAttribute("role", "button"); g.setAttribute("tabindex", "0");
+      g.setAttribute("aria-label", `${p.name}${UI.sep}${UI.watch(p.goto[0] + 1, p.goto[1] + 1)}`);
+      g.addEventListener("click", open);
+      g.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } });
+    });
+  });
 }
 // ---------- intro: background sections between the header and the tracks ----------
 if (W.intro && W.intro.length) {

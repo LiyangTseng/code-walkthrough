@@ -73,3 +73,26 @@ Two to four frames per scene: the state before, the move, the consequence.
 ## onFrame
 
 When the thesis needs a mark the actors cannot draw (a bar of `len` inside `capacity`, a counter filling), draw it in `onFrame(state, svg, { el })`, which runs after every frame. Create the elements once and update them from `state.custom`; `el(tag, attrs, parent)` makes an SVG element.
+
+## System overview
+
+The overview answers "where in the running system does this task live?" before the first track zooms in. The glossary defines words, the overview places components, and track 0 follows a domain process through time; none repeats another. `archify` draws it, so none of the classes above apply.
+
+What goes on it:
+
+- **The components a request crosses** from the outside (a client, a CLI, a timer) to the change site, and on to where the problem shows. Four is enough for a small repository; stop at about ten. A function is not a component. Wrap what runs in one process in a boundary.
+- **One write and one read**, or one request and its response. Say in the overview's `intro` sentence what you left out.
+- **The focus**: `tag` the components the task is about ("this page"), and give them, and the arrow where the problem happens, a `goto`.
+- **Evidence on everything**: `sources` on each component and `citations` on each connection, read at the pinned commit. An arrow cites the line that makes the call, sends the message or reads the store. What no line shows gets `infer: true`.
+
+Load the `archify` skill, then in the walk's directory:
+
+1. Write `overview.json`, an `architecture` diagram with `"layout": { "mode": "auto" }` and `meta.repository` set to the page's full `sha` and the checkout's own `git remote get-url origin`, fork or not: archify compares the two. Keep explanations out of `detail`, which the export prints as a list under the drawing; they go in `overview.parts` ([walk-format.md](walk-format.md), Before the tracks).
+2. Render and export. On a second run, give `finalize` its own `--out-dir review-<n>` and remove the old `overview.svg`; neither command overwrites:
+
+   ```bash
+   node <archify>/bin/archify.mjs finalize architecture overview.json overview.html --repo-root <checkout> --quality showcase --json
+   node <archify>/bin/export-svg.mjs overview.html overview.svg light
+   ```
+
+3. Look at it on the built page in both themes. The player recolors the one export for dark mode.
