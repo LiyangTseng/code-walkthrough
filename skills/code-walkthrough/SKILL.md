@@ -46,7 +46,12 @@ Work in a directory outside the user's repository (the scratchpad if there is on
    Done when each scene has one idea, one code range and its tags, and every term in its title passes the Gap check.
 
 5. **Map.** Draw `map.svg` and declare its zones and actors, following [map-design.md](references/map-design.md). One map per track that needs its own.
-   Done when, on every map, each component its track's traveler crosses is a region with an id, and every mark has a legend entry.
+   Then decide whether the page needs a **system overview**: one drawing before the tracks that shows where the task sits in the running system. List the components and processes a request crosses from the outside (a client, a CLI, a timer) to the change site, and on to the place where the problem shows. Draw the overview when both hold:
+   - the reader has not said they know this repository;
+   - three or more entries on the list are on none of the page's maps.
+
+   Otherwise leave it out: a first map that starts at the client and shows every process already is the overview. [map-design.md](references/map-design.md) (System overview) says what goes on it.
+   Done when, on every map, each component its track's traveler crosses is a region with an id, every mark has a legend entry, and the overview is drawn or the list shows why not.
 
 6. **Back matter.** Add concept cards, the design options table, the measurement plan, the claim status when others may be on the same task (who commented that they are taking it, which open PRs touch these files), the roadmap whose first item, done, is this page, and an out-of-scope footnote. [writing.md](references/writing.md) covers each.
 

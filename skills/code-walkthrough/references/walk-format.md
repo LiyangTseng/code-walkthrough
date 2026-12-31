@@ -58,6 +58,22 @@ intro: [{ title: "Background: point-in-time restore", intro: "One plain sentence
 
 `intro` holds the background the reader needs before track 1: a domain process, a system role, a table of terms that need more than a glossary line. It has the same shape as `sections` and renders between the glossary and the tracks.
 
+An `intro` entry may also carry a drawing, which is how a page gets its system overview ([map-design.md](map-design.md), System overview). The drawing and the list of its parts render above `html`:
+
+```js
+intro: [{ title: "Where this lives", intro: "One write (W) and one read (R). Not drawn: merges, other engines.",
+          svg: "overview.svg",       // beside walk.js, same rules as map.svg
+          parts: [
+            { ids: ["ov-sink", "ov-w1"],               // the shapes this part explains
+              name: "W1 write side", text: "An INSERT creates one sink.",
+              code: { f: "wr", r: [[6915, 6924]] },    // as in a scene; shown folded under the part
+              goto: [0, 0] },                          // optional; makes the part's boxes clickable
+            { ids: ["ov-lb"], name: "Load balancer", text: "Not in this repository.", infer: true },
+          ] }],
+```
+
+Every `box`, `layer`, `arrow` and `lane` in the drawing needs an `id` that some part lists. The build rejects one that is missing, a part with neither `code` nor `infer: true`, and an id the player itself uses. Parts with `code` join the fact-check list. Give a cited file its own small source slice, so the page stays light.
+
 ## tracks and scenes
 
 ```js

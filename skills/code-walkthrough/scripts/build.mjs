@@ -92,6 +92,14 @@ W.tracks.forEach((tr, t) => { if (tr.map) trackSvgs[t] = trackMaps[t].svgText; }
 // ---------- scenes ----------
 const TAGS = new Set(["fact", "infer", "measure", "draft", "schematic"]);
 const factList = [];
+// code: { f, r: [[a, b], ...] } of a scene or an overview part. `fact` is its line on the fact-check list, or false.
+function checkRanges(code, src, at, fact) {
+  if (!Array.isArray(code.r) || !code.r.length) { err(`${at}: code.r must be [[a, b], ...]`); return; }
+  code.r.forEach(([a, b]) => {
+    if (!(a <= b && a >= src.start && b <= src.end)) err(`${at}: range ${a}-${b} outside ${src.path} ${src.start}-${src.end}`);
+  });
+  if (fact) factList.push(`${fact}\n      ${src.path}:${code.r.map(([a, b]) => a === b ? a : `${a}-${b}`).join(",")}`);
+}
 let sceneCount = 0;
 W.tracks.forEach((tr, t) => {
   if (!tr.name) err(`track ${t + 1} has no name`);
@@ -111,13 +119,7 @@ W.tracks.forEach((tr, t) => {
     else {
       const src = sources[sc.code.f];
       if (!W.sources[sc.code.f]) err(`${id}: unknown source "${sc.code.f}"`);
-      else if (src) {
-        if (!Array.isArray(sc.code.r) || !sc.code.r.length) err(`${id}: code.r must be [[a, b], ...]`);
-        else sc.code.r.forEach(([a, b]) => {
-          if (!(a <= b && a >= src.start && b <= src.end)) err(`${id}: range ${a}-${b} outside ${src.path} ${src.start}-${src.end}`);
-        });
-        if ((sc.tags || []).includes("fact")) factList.push(`${id}  ${sc.t}\n      ${src.path}:${sc.code.r.map(([a, b]) => a === b ? a : `${a}-${b}`).join(",")}`);
-      }
+      else if (src) checkRanges(sc.code, src, id, (sc.tags || []).includes("fact") && `${id}  ${sc.t}`);
     }
     (sc.frames || []).forEach((f, k) => {
       for (const [a, z] of Object.entries(f.at || {})) {
@@ -141,6 +143,36 @@ const isScene = g => Array.isArray(g) && W.tracks[g[0]] && W.tracks[g[0]].scenes
   if (g.goto && !isScene(g.goto)) err(`glossary ${i + 1} "${g.term}": goto ${g.goto} is not a scene`);
 });
 
+const attr = (tag, name) => (tag.match(new RegExp(`\\b${name}=["']([^"']*)["']`)) || [])[1];
+
+// ---------- overview drawings ----------
+// intro[].svg is drawn with the map's classes. Every shape that claims something (box, layer, arrow, lane) belongs to an entry of
+// parts, and every part cites code or says infer: true, so nothing on the drawing is unsourced.
+const template = readFileSync(join(here, "..", "assets", "player.html"), "utf8");
+const pageIds = new Set([...template.matchAll(/<[a-z][^>]*\sid="([^"]+)"/g)].map(x => x[1]));
+const introSvgs = {};
+function readOverview(x, where) {
+  const { svgText, svgIds } = readMap({ svg: x.svg }, ` (${where})`);
+  introSvgs[W.intro.indexOf(x)] = svgText;
+  for (const id of svgIds) if (pageIds.has(id)) err(`${where}: id "${id}" in ${x.svg} is one of the player's own ids; rename it`);
+  const claimed = new Set();
+  (x.parts || []).forEach((p, k) => {
+    const at = `${where} part ${k + 1} "${p.name}"`;
+    if (!p.name || !p.text) err(`${at}: needs name and text`);
+    if (!Array.isArray(p.ids) || !p.ids.length) err(`${at}: needs ids, the shapes it explains`);
+    else p.ids.forEach(id => { claimed.add(id); if (!svgIds.has(id)) err(`${at}: id "${id}" not in ${x.svg}`); });
+    if (p.goto && !isScene(p.goto)) err(`${at}: goto ${p.goto} is not a scene`);
+    if (!p.code) { if (!p.infer) err(`${at}: needs code, or infer: true`); return; }
+    const src = sources[p.code.f];
+    if (!W.sources[p.code.f]) err(`${at}: unknown source "${p.code.f}"`);
+    else if (src) checkRanges(p.code, src, at, !p.infer && at);
+  });
+  for (const [tag] of svgText.matchAll(/<[a-z]+\b[^>]*\bclass="[^"]*\b(?:box|layer|arrow|lane)\b[^>]*>/g)) {
+    const id = attr(tag, "id");
+    if (!id || !claimed.has(id)) err(`${where}: ${id ? `"${id}"` : tag.slice(0, 80)} is drawn but no part explains it`);
+  }
+}
+
 // ---------- snippets and citations ----------
 // An HTML field may hold <pre class="snip" data-src="key" data-r="a-b"></pre>; the player fills it from the sources.
 // A file.ext:N or file.ext:a-b citation in a field must be shown in the same scope: a snip in that field or, in a
@@ -154,13 +186,14 @@ W.tracks.forEach((tr, t) => (tr.scenes || []).forEach((sc, s) => {
 }));
 (W.intro || []).forEach((x, i) => {
   if (!x.title) err(`intro ${i + 1}: needs a title`);
+  if (x.svg) readOverview(x, `intro ${i + 1} "${x.title}"`);
+  else if (x.parts) err(`intro ${i + 1} "${x.title}": parts needs svg`);
   scopes.push({ where: `intro ${i + 1} "${x.title}"`, html: `${x.intro || ""}\n${x.html || ""}`, shown: [] });
 });
 (W.sections || []).forEach((x, i) => scopes.push({ where: `section ${i + 1} "${x.title}"`, html: `${x.intro || ""}\n${x.html || ""}`, shown: [] }));
 (W.concepts || []).forEach((x, i) => scopes.push({ where: `concept ${i + 1} "${x.h}"`, html: x.p || "", shown: [] }));
 
 const CODE_EXT = new Set("rs py js mjs cjs ts tsx jsx go c h cc cpp cxx hpp hh cu cuh java kt scala cs rb php swift m mm sh proto sql yaml yml toml json".split(" "));
-const attr = (tag, name) => (tag.match(new RegExp(`\\b${name}=["']([^"']*)["']`)) || [])[1];
 const pathIs = file => p => p === file || p.endsWith("/" + file);
 for (const sc of scopes) {
   for (const [tag] of sc.html.matchAll(/<pre\b[^>]*\bclass=["'][^"']*\bsnip\b[^>]*>/g)) {
@@ -199,13 +232,13 @@ if (errors.length) {
 
 // ---------- assemble ----------
 const json = JSON.stringify(sources).replace(/<\//g, "<\\/");
-const template = readFileSync(join(here, "..", "assets", "player.html"), "utf8");
 const escAttr = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
 const html = template
   .replace("@@LANG@@", () => escAttr(W.lang || (W.ui === "zh-TW" ? "zh-Hant-TW" : "en")))
   .replace("@@TITLE@@", () => escAttr(W.title))
   .replace("@@MAP@@", () => baseMap ? baseMap.svgText : "")
   .replace("@@WALK@@", () => `${walkSrc}\n;WALK.sha = ${JSON.stringify(W.sha || "")};\nWALK.sources = ${json};` +
+    Object.entries(introSvgs).map(([i, t]) => `\nWALK.intro[${i}].svgText = ${JSON.stringify(t).replace(/<\//g, "<\\/")};`).join("") +
     (Object.keys(trackSvgs).length ? `\nWALK.trackSvgs = ${JSON.stringify(trackSvgs).replace(/<\//g, "<\\/")};` : ""));
 writeFileSync(out, html);
 
