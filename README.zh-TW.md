@@ -35,6 +35,8 @@ ln -s "$PWD/code-walkthrough/skills/code-walkthrough" ~/.claude/skills/code-walk
 
 其他會讀 `SKILL.md` 的 agent 可以直接用 `skills/code-walkthrough/`。建置需要 `git` 和 Node.js 18 以上。
 
+每一頁開頭都有一張系統全貌圖，由 [archify](https://github.com/tt-a1i/archify) skill 繪製（Apache-2.0，授權聲明保留在圖檔裡），匯出時需要 Chrome 或 Chromium。沒有安裝 archify 時，頁面照常建置，只是少了這張圖。
+
 ## 使用
 
 在你要動手的 repo 裡，直接用自己的話說：

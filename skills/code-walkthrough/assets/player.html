@@ -166,7 +166,6 @@ svg .lbl { fill: var(--muted); font-size: 11.5px; }
 svg .lbl-strong { fill: var(--ink); font-size: 12.5px; font-weight: 600; }
 svg .arrow { stroke: var(--muted); stroke-width: 1.2; fill: none; }
 svg .lane { stroke: var(--muted); stroke-width: 1.2; fill: none; stroke-dasharray: 3 3; }
-svg .head { fill: var(--muted); }
 svg .note { fill: var(--ink); font-size: 12.5px; font-weight: 500; }
 svg .actor { transition: transform .6s cubic-bezier(.4,.1,.2,1), opacity .35s; }
 svg .actor.glow > :not(text) { stroke: var(--ink); stroke-width: 2; }
@@ -221,19 +220,13 @@ svg .actor.chip text { font-size: 9.5px; }
 .hint { font-size: 12px; color: var(--muted); }
 
 #intro { display: grid; gap: 30px; max-width: 920px; }
-/* An intro entry's drawing (the system overview) and the list of its parts, each with its code. */
-.ov { overflow-x: auto; padding: 12px; }
-.ov > svg { display: block; width: 100%; min-width: 760px; height: auto; font-family: var(--font-body); }
-.ov text { pointer-events: none; }
-.ov .jump { cursor: pointer; pointer-events: all; }
-.ov .jump:hover, .ov .jump:hover rect { stroke: var(--accent); }
-.ov .jump:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-ul.parts { list-style: none; margin: 0; padding: 6px 16px; font-size: 14px; }
-ul.parts li { padding: 8px 0; border-bottom: 1px solid var(--line); min-width: 0; }
-ul.parts li:last-child { border-bottom: 0; }
-ul.parts .tag { margin-left: 4px; }
-ul.parts summary { cursor: pointer; font-family: var(--font-mono); font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
-ul.parts .snip { margin: 6px 0 4px; }
+/* The system overview: archify's SVG in a shadow root, and the folded list of the code behind each box and arrow. */
+.ov { overflow-x: auto; }
+.ov-code > summary { cursor: pointer; padding: 10px 16px; font-size: 14px; }
+.ov-code ul { list-style: none; margin: 0; padding: 0 16px 6px; font-size: 14px; }
+.ov-code li { padding: 8px 0; border-top: 1px solid var(--line); min-width: 0; }
+.ov-code li summary { cursor: pointer; font-family: var(--font-mono); font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.ov-code .snip { margin: 6px 0 4px; }
 section.ref { display: grid; gap: 14px; }
 section.ref > h2 { font-size: 22px; }
 section.ref > p { margin: 0; max-width: 76ch; color: var(--muted); }
@@ -249,7 +242,7 @@ td .g, .g { color: var(--good); font-weight: 600; } td .b, .b { color: var(--bad
 .card.mono h3 { font-family: var(--font-mono); font-weight: 600; }
 .card p, .card .cp { margin: 0; font-size: 14px; min-width: 0; }
 .card ul { margin: 0; padding-left: 18px; font-size: 14px; }
-.card .goto, .gloss .goto, .parts .goto { font: inherit; font-size: 12.5px; justify-self: start; background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer; text-decoration: underline; }
+.card .goto, .gloss .goto, .ov-code .goto { font: inherit; font-size: 12.5px; justify-self: start; background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer; text-decoration: underline; }
 ol.road { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; counter-reset: r; max-width: 920px; }
 ol.road li { counter-increment: r; display: grid; grid-template-columns: 34px 1fr auto; gap: 10px; align-items: baseline; padding: 10px 14px; }
 ol.road li::before { content: counter(r); font-family: var(--font-mono); font-weight: 600; color: var(--muted); }
@@ -332,7 +325,7 @@ const UI_PRESETS = {
         hsplit: "Drag to resize the map and the narration (↑ ↓ keys; double-click resets)",
         wsplit: "Drag to change the player's height (↑ ↓ keys; double-click fits the screen)",
         wrap: "Wrap", wrapTip: "Wrap long lines (Alt+Z)",
-        tldr: "In short", glossary: "Terms", concepts: "Concepts", roadmap: "Road to done", unpinned: "unpinned", sep: ": ",
+        overview: "Where this lives", overviewCode: "Code behind each box and arrow", tldr: "In short", glossary: "Terms", concepts: "Concepts", roadmap: "Road to done", unpinned: "unpinned", sep: ": ",
         status: { done: "Done", next: "Next", todo: "To do" },
         tags: { fact: "Verified", infer: "Inference", measure: "To measure", draft: "Draft, not decided", schematic: "Schematic" } },
   "zh-TW": { prev: "← 上一步", next: "下一步 →", nextTrack: n => `下一段：${n} →`, replay: "重播動畫", keys: "鍵盤：← →",
@@ -341,7 +334,7 @@ const UI_PRESETS = {
         hsplit: "拖曳調整動畫與說明的高度（可用 ↑ ↓ 鍵；雙擊還原）",
         wsplit: "拖曳調整播放區的高度（可用 ↑ ↓ 鍵；雙擊還原為一個螢幕高）",
         wrap: "自動換行", wrapTip: "長行自動換行（Alt+Z）",
-        tldr: "白話版", glossary: "名詞表", concepts: "觀念速查", roadmap: "完成這項工作的路線", unpinned: "未釘選版本", sep: "：",
+        overview: "系統全貌", overviewCode: "圖上每個方塊與箭頭的程式碼", tldr: "白話版", glossary: "名詞表", concepts: "觀念速查", roadmap: "完成這項工作的路線", unpinned: "未釘選版本", sep: "：",
         status: { done: "完成", next: "下一步", todo: "待做" },
         tags: { fact: "已查證", infer: "推論", measure: "待量測", draft: "設計草稿，尚未決定", schematic: "示意圖" } },
 };
@@ -709,38 +702,48 @@ function section(title, intro, parent) {
   s.innerHTML = `<h2>${title}</h2>` + (intro ? `<p>${intro}</p>` : "");
   (parent || after).appendChild(s); return s;
 }
-// ---------- intro: background sections between the header and the tracks ----------
-// An entry may carry a drawing (svg, inlined by the build as svgText) and its parts: what each shape is, the code that shows it,
-// and the scene that covers it. A shape whose part has a goto opens that scene.
-function overview(s, sec) {
-  const fig = document.createElement("div"); fig.className = "panel ov"; fig.innerHTML = sec.svgText; s.appendChild(fig);
-  const ul = document.createElement("ul"); ul.className = "panel parts"; s.appendChild(ul);
-  (sec.parts || []).forEach(p => {
-    const li = document.createElement("li"), src = p.code && SRC[p.code.f];
-    li.innerHTML = `<b>${p.name}</b>${UI.sep}${p.text} ` + (p.infer ? `<span class="tag infer">${UI.tags.infer}</span> ` : "");
+// ---------- system overview: archify's SVG, first in #intro ----------
+// The SVG brings about 80 KB of its own CSS, so it lives in a shadow root and neither side restyles the other. Its colors follow the
+// data-theme on its root, which is kept in step with the page. A node or arrow with a goto opens that scene.
+if (W.overview) {
+  const O = W.overview, s = section(O.title || UI.overview, O.intro, $("intro")); $("intro").hidden = false;
+  const box = document.createElement("div"); box.className = "panel ov"; s.appendChild(box);
+  const root = box.attachShadow({ mode: "open" }); root.innerHTML = O.svgText;
+  const pic = root.querySelector("svg");
+  const back = pic.querySelector(':scope > rect[fill^="#"]'); if (back) back.remove();   // the export's backdrop, one theme's color
+  pic.style.cssText += ";display:block;width:100%;min-width:760px;height:auto";
+  const dark = window.matchMedia("(prefers-color-scheme: dark)");
+  const paint = () => { pic.dataset.theme = document.documentElement.dataset.theme || (dark.matches ? "dark" : "light"); };
+  paint(); dark.addEventListener("change", paint);
+  new MutationObserver(paint).observe(document.documentElement, { attributeFilter: ["data-theme"] });
+  const css = document.createElement("style");
+  css.textContent = "[data-jump] { cursor: pointer; } [data-jump]:hover, [data-jump]:focus-visible { outline: 2px solid var(--backend-stroke); outline-offset: 3px; border-radius: 6px; }";
+  root.appendChild(css);
+  root.querySelectorAll("[data-node-id]").forEach(n => ["tabindex", "role", "aria-label", "aria-pressed"].forEach(a => n.removeAttribute(a)));   // archify's viewer actions, absent here
+  const list = document.createElement("details"); list.className = "panel ov-code"; s.appendChild(list);
+  list.innerHTML = `<summary>${UI.overviewCode}</summary><ul></ul>`;
+  O.parts.forEach(p => {
+    const li = document.createElement("li");
+    li.innerHTML = `<b>${esc(p.name)}</b>${p.text ? UI.sep + esc(p.text) : ""} ` + (!p.infer ? "" : `<span class="tag infer">${UI.tags.infer}</span> `);
     if (p.goto) li.appendChild(gotoButton(p.goto));
-    if (src) {
-      const rs = p.code.r.map(([a, b]) => a === b ? `${a}` : `${a}-${b}`);
-      li.insertAdjacentHTML("beforeend", `<details><summary>${esc(src.path.split("/").pop())}:${rs.join(", ")}</summary>` +
-        rs.map(r => `<pre class="snip" data-src="${p.code.f}" data-r="${r}"></pre>`).join("") + `</details>`);
-    }
-    ul.appendChild(li);
-    if (p.goto) p.ids.forEach(id => {
-      const e = fig.querySelector("#" + CSS.escape(id));
-      if (!e || !e.matches(".box, .layer")) return;
-      const open = () => { go(p.goto[0], p.goto[1]); workspace.scrollIntoView({ behavior: "smooth", block: "start" }); };
-      e.classList.add("jump"); e.setAttribute("role", "button"); e.setAttribute("tabindex", "0");
-      e.setAttribute("aria-label", `${p.name}${UI.sep}${UI.watch(p.goto[0] + 1, p.goto[1] + 1)}`);
-      e.addEventListener("click", open);
-      e.addEventListener("keydown", ev => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); open(); } });
+    p.refs.forEach(r => li.insertAdjacentHTML("beforeend",
+      `<details><summary>${esc(SRC[r.f].path.split("/").pop())}:${r.r}</summary><pre class="snip" data-src="${r.f}" data-r="${r.r}"></pre></details>`));
+    list.lastElementChild.appendChild(li);
+    if (!p.goto) return;
+    const open = () => { go(p.goto[0], p.goto[1]); workspace.scrollIntoView({ behavior: "smooth", block: "start" }); };
+    root.querySelectorAll(`g[data-${p.edge ? "edge" : "node"}-id="${CSS.escape(p.id)}"]`).forEach(g => {
+      g.dataset.jump = ""; g.setAttribute("role", "button"); g.setAttribute("tabindex", "0");
+      g.setAttribute("aria-label", `${p.name}${UI.sep}${UI.watch(p.goto[0] + 1, p.goto[1] + 1)}`);
+      g.addEventListener("click", open);
+      g.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } });
     });
   });
 }
+// ---------- intro: background sections between the header and the tracks ----------
 if (W.intro && W.intro.length) {
   $("intro").hidden = false;
   W.intro.forEach(sec => {
     const s = section(sec.title, sec.intro, $("intro"));
-    if (sec.svgText) overview(s, sec);
     const box = document.createElement("div"); box.innerHTML = sec.html || ""; s.appendChild(box);
   });
 }

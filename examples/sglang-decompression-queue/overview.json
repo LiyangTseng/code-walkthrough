@@ -1,0 +1,179 @@
+{
+ "schema_version": 1,
+ "diagram_type": "architecture",
+ "meta": {
+  "title": "One generate request through the Rust server",
+  "locale": "en",
+  "output": "overview.html",
+  "quality_profile": "showcase",
+  "repository": {
+   "url": "https://github.com/sgl-project/sglang.git",
+   "revision": "51401babd16ead3e5ea39f6c5a4daba050066872"
+  }
+ },
+ "layout": {
+  "mode": "auto"
+ },
+ "components": [
+  {
+   "id": "client",
+   "type": "external",
+   "label": "Client",
+   "sublabel": "Sends the prompt"
+  },
+  {
+   "id": "http",
+   "type": "backend",
+   "label": "HTTP server",
+   "sublabel": "Rust, axum layers",
+   "tag": "this page",
+   "sources": [
+    {
+     "path": "rust/sglang-server/src/api_server/http/app.rs",
+     "line": 201,
+     "end_line": 206
+    },
+    {
+     "path": "rust/sglang-server/src/api_server/http/app.rs",
+     "line": 221,
+     "end_line": 221
+    }
+   ]
+  },
+  {
+   "id": "tm",
+   "type": "backend",
+   "label": "TokenizerManager",
+   "sublabel": "Rust threads",
+   "sources": [
+    {
+     "path": "rust/sglang-server/src/tokenizer_manager/to_scheduler.rs",
+     "line": 441,
+     "end_line": 442
+    },
+    {
+     "path": "rust/sglang-server/src/tokenizer_manager/detokenizer.rs",
+     "line": 340,
+     "end_line": 342
+    }
+   ]
+  },
+  {
+   "id": "sched",
+   "type": "backend",
+   "label": "Scheduler",
+   "sublabel": "Python, drives the GPU",
+   "sources": [
+    {
+     "path": "python/sglang/srt/managers/scheduler_components/request_receiver.py",
+     "line": 140,
+     "end_line": 147
+    }
+   ]
+  }
+ ],
+ "boundaries": [
+  {
+   "kind": "region",
+   "label": "One scheduler process",
+   "wraps": [
+    "http",
+    "tm",
+    "sched"
+   ]
+  }
+ ],
+ "connections": [
+  {
+   "id": "ask",
+   "from": "client",
+   "to": "http",
+   "label": "HTTP request",
+   "variant": "emphasis",
+   "citations": [
+    {
+     "path": "rust/sglang-server/src/api_server/http/app.rs",
+     "line": 237,
+     "end_line": 237
+    }
+   ]
+  },
+  {
+   "id": "submit",
+   "from": "http",
+   "to": "tm",
+   "label": "Submit",
+   "variant": "emphasis",
+   "citations": [
+    {
+     "path": "rust/sglang-server/src/api_server/handlers/handle.rs",
+     "line": 397,
+     "end_line": 397
+    }
+   ]
+  },
+  {
+   "id": "queue",
+   "from": "tm",
+   "to": "sched",
+   "label": "Queue tokens",
+   "variant": "emphasis",
+   "citations": [
+    {
+     "path": "rust/sglang-server/src/tokenizer_manager/to_scheduler.rs",
+     "line": 563,
+     "end_line": 565
+    }
+   ]
+  },
+  {
+   "id": "result",
+   "from": "sched",
+   "to": "tm",
+   "label": "New tokens",
+   "citations": [
+    {
+     "path": "python/sglang/srt/managers/scheduler_components/output_streamer.py",
+     "line": 339,
+     "end_line": 341
+    },
+    {
+     "path": "rust/sglang-server/src/lib.rs",
+     "line": 473,
+     "end_line": 474
+    }
+   ]
+  },
+  {
+   "id": "text",
+   "from": "tm",
+   "to": "http",
+   "label": "Text",
+   "citations": [
+    {
+     "path": "rust/sglang-server/src/api_server/handlers/handle.rs",
+     "line": 351,
+     "end_line": 351
+    },
+    {
+     "path": "rust/sglang-server/src/api_server/handlers/handle.rs",
+     "line": 373,
+     "end_line": 373
+    }
+   ]
+  },
+  {
+   "id": "stream",
+   "from": "http",
+   "to": "client",
+   "label": "Event stream",
+   "citations": [
+    {
+     "path": "rust/sglang-server/src/utils/response.rs",
+     "line": 28,
+     "end_line": 31
+    }
+   ]
+  }
+ ]
+}

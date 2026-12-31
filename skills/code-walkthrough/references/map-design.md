@@ -11,8 +11,6 @@ These rules apply to each map on its own: `WALK.map`, and every track's own `map
 - **State that accumulates gets its own region**, with one lane per traveler instance, so the thesis moment (memory held while waiting, work duplicated) is visible as marks piling up.
 - Draw what the code has. Where the map simplifies (one permit for N, four chunks for a body), the scene says so and carries the `schematic` tag.
 
-The one drawing that may go wider than the traveler is the system overview, below.
-
 ## map.svg
 
 A static SVG with a `viewBox` (600–820 wide fits the panel) holding the regions and labels. The player adds the actors on top. Classes the player styles in both themes:
@@ -23,7 +21,6 @@ A static SVG with a `viewBox` (600–820 wide fits the panel) holding the region
 | `layer` on a `g` holding a `rect` and a `text` | a step in a chain (middleware, pipeline stage); `id` on the `g` |
 | `lbl`, `lbl-strong` | small muted label, region title |
 | `arrow`, `lane` | solid connector, dashed path |
-| `head` | an arrowhead's `path` inside a `<marker>` |
 
 Text no smaller than 11px in viewBox units. No colors in the SVG itself: the classes carry them, so dark mode works.
 
@@ -79,14 +76,23 @@ When the thesis needs a mark the actors cannot draw (a bar of `len` inside `capa
 
 ## System overview
 
-The overview answers "where in the running system does this task live?" before the first track zooms in. SKILL.md's Map step decides whether the page has one. It is an `intro` entry with `svg` and `parts` ([walk-format.md](walk-format.md), Before the tracks), it does not move, and it is drawn with the classes above.
+The overview answers "where in the running system does this task live?" before the first track zooms in. The glossary defines words, the overview places components, and track 0 follows a domain process through time; none repeats another. `archify` draws it, so none of the classes above apply.
 
-- **Five to nine components**, each a process, a role or a store, inside a box for the process that runs it. A function is not a component. Name in the entry's `intro` sentence what the drawing leaves out.
-- **One write and one read** (or the request and its response), numbered along the arrows: `arrow` with W1, W2, ... and `lane` with R1, R2, .... A system with one direction gets one path.
-- **The focus**: put `focus` in the class of the two to four boxes the task is about (`class="box focus"`), and give their parts a `goto` to the scene that covers them. A click on such a box opens the scene.
-- **Every box and arrow belongs to a part**, and every part cites the lines that show it at the pinned commit, or says `infer: true`. The build rejects a shape no part explains. An arrow needs the line that makes the call, sends the message or reads the store; an import or a comment is a lead, not evidence.
-- Give ids a prefix (`ov-sink`), so they never meet the ids of the page or of a map.
+What goes on it:
 
-It adds to the other background and repeats none of it: the glossary defines words, the overview places components, track 0 follows a domain process through time. A component the overview explains needs no glossary line unless its name is a term in the thesis.
+- **The components a request crosses** from the outside (a client, a CLI, a timer) to the change site, and on to where the problem shows. Four is enough for a small repository; stop at about ten. A function is not a component. Wrap what runs in one process in a boundary.
+- **One write and one read**, or one request and its response. Say in the overview's `intro` sentence what you left out.
+- **The focus**: `tag` the components the task is about ("this page"), and give them, and the arrow where the problem happens, a `goto`.
+- **Evidence on everything**: `sources` on each component and `citations` on each connection, read at the pinned commit. An arrow cites the line that makes the call, sends the message or reads the store. What no line shows gets `infer: true`.
 
-A diagram tool can help you find a layout, but draw the result in these classes. An exported SVG or viewer page brings its own styles, fonts and theme, and its boxes do not open scenes.
+Load the `archify` skill, then in the walk's directory:
+
+1. Write `overview.json`, an `architecture` diagram with `"layout": { "mode": "auto" }` and `meta.repository` set to the page's full `sha` and the checkout's own `git remote get-url origin`, fork or not: archify compares the two. Keep explanations out of `detail`, which the export prints as a list under the drawing; they go in `overview.parts` ([walk-format.md](walk-format.md), Before the tracks).
+2. Render and export. On a second run, give `finalize` its own `--out-dir review-<n>` and remove the old `overview.svg`; neither command overwrites:
+
+   ```bash
+   node <archify>/bin/archify.mjs finalize architecture overview.json overview.html --repo-root <checkout> --quality showcase --json
+   node <archify>/bin/export-svg.mjs overview.html overview.svg light
+   ```
+
+3. Look at it on the built page in both themes. The player recolors the one export for dark mode.

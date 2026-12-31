@@ -92,14 +92,6 @@ W.tracks.forEach((tr, t) => { if (tr.map) trackSvgs[t] = trackMaps[t].svgText; }
 // ---------- scenes ----------
 const TAGS = new Set(["fact", "infer", "measure", "draft", "schematic"]);
 const factList = [];
-// code: { f, r: [[a, b], ...] } of a scene or an overview part. `fact` is its line on the fact-check list, or false.
-function checkRanges(code, src, at, fact) {
-  if (!Array.isArray(code.r) || !code.r.length) { err(`${at}: code.r must be [[a, b], ...]`); return; }
-  code.r.forEach(([a, b]) => {
-    if (!(a <= b && a >= src.start && b <= src.end)) err(`${at}: range ${a}-${b} outside ${src.path} ${src.start}-${src.end}`);
-  });
-  if (fact) factList.push(`${fact}\n      ${src.path}:${code.r.map(([a, b]) => a === b ? a : `${a}-${b}`).join(",")}`);
-}
 let sceneCount = 0;
 W.tracks.forEach((tr, t) => {
   if (!tr.name) err(`track ${t + 1} has no name`);
@@ -119,7 +111,13 @@ W.tracks.forEach((tr, t) => {
     else {
       const src = sources[sc.code.f];
       if (!W.sources[sc.code.f]) err(`${id}: unknown source "${sc.code.f}"`);
-      else if (src) checkRanges(sc.code, src, id, (sc.tags || []).includes("fact") && `${id}  ${sc.t}`);
+      else if (src) {
+        if (!Array.isArray(sc.code.r) || !sc.code.r.length) err(`${id}: code.r must be [[a, b], ...]`);
+        else sc.code.r.forEach(([a, b]) => {
+          if (!(a <= b && a >= src.start && b <= src.end)) err(`${id}: range ${a}-${b} outside ${src.path} ${src.start}-${src.end}`);
+        });
+        if ((sc.tags || []).includes("fact")) factList.push(`${id}  ${sc.t}\n      ${src.path}:${sc.code.r.map(([a, b]) => a === b ? a : `${a}-${b}`).join(",")}`);
+      }
     }
     (sc.frames || []).forEach((f, k) => {
       for (const [a, z] of Object.entries(f.at || {})) {
@@ -143,34 +141,45 @@ const isScene = g => Array.isArray(g) && W.tracks[g[0]] && W.tracks[g[0]].scenes
   if (g.goto && !isScene(g.goto)) err(`glossary ${i + 1} "${g.term}": goto ${g.goto} is not a scene`);
 });
 
-const attr = (tag, name) => (tag.match(new RegExp(`\\b${name}=["']([^"']*)["']`)) || [])[1];
-
-// ---------- overview drawings ----------
-// intro[].svg is drawn with the map's classes. Every shape that claims something (box, layer, arrow, lane) belongs to an entry of
-// parts, and every part cites code or says infer: true, so nothing on the drawing is unsourced.
-const template = readFileSync(join(here, "..", "assets", "player.html"), "utf8");
-const pageIds = new Set([...template.matchAll(/<[a-z][^>]*\sid="([^"]+)"/g)].map(x => x[1]));
-const introSvgs = {};
-function readOverview(x, where) {
-  const { svgText, svgIds } = readMap({ svg: x.svg }, ` (${where})`);
-  introSvgs[W.intro.indexOf(x)] = svgText;
-  for (const id of svgIds) if (pageIds.has(id)) err(`${where}: id "${id}" in ${x.svg} is one of the player's own ids; rename it`);
-  const claimed = new Set();
-  (x.parts || []).forEach((p, k) => {
-    const at = `${where} part ${k + 1} "${p.name}"`;
-    if (!p.name || !p.text) err(`${at}: needs name and text`);
-    if (!Array.isArray(p.ids) || !p.ids.length) err(`${at}: needs ids, the shapes it explains`);
-    else p.ids.forEach(id => { claimed.add(id); if (!svgIds.has(id)) err(`${at}: id "${id}" not in ${x.svg}`); });
-    if (p.goto && !isScene(p.goto)) err(`${at}: goto ${p.goto} is not a scene`);
-    if (!p.code) { if (!p.infer) err(`${at}: needs code, or infer: true`); return; }
-    const src = sources[p.code.f];
-    if (!W.sources[p.code.f]) err(`${at}: unknown source "${p.code.f}"`);
-    else if (src) checkRanges(p.code, src, at, !p.infer && at);
+// ---------- system overview ----------
+// WALK.overview: { json, svg, parts: { <id>: { text, goto, infer } } }. json is the archify architecture source, svg its export. Every component and connection
+// must cite code at the pinned commit (archify's sources and citations) or have infer: true in parts. The cited lines join the page's sources.
+if (!W.overview) warn("no overview: every page gets one unless the archify skill is not installed (SKILL.md, step 5)");
+else {
+  const O = W.overview, read = k => { try { return readFileSync(resolve(walkDir, O[k]), "utf8"); } catch { err(`overview: cannot read ${k} "${O[k]}"`); return ""; } };
+  let J = {};
+  try { J = JSON.parse(read("json") || "{}"); } catch (e) { err(`overview: ${O.json}: ${e.message}`); }
+  // The page loads its own fonts, and @font-face does nothing inside a shadow root: drop the 120 KB of embedded ones.
+  O.svgText = read("svg").replace(/<\?xml[^>]*>\s*/, "").replace(/@font-face\s*{[^}]*}/g, "");
+  if (O.svgText && !/^\s*<svg[\s>]/.test(O.svgText)) err(`overview: ${O.svg} must start with <svg`);
+  if (/<script|<foreignObject|\son[a-z]+=/i.test(O.svgText)) err(`overview: ${O.svg} holds a script or an event handler; export it with archify's export-svg.mjs`);
+  const rev = ((J.meta || {}).repository || {}).revision;
+  if (pinned && rev !== W.sha) err(`overview: ${O.json} is pinned at ${rev || "no revision"}, the page at ${W.sha}`);
+  const label = Object.fromEntries((J.components || []).map(c => [c.id, c.label]));
+  const items = [...(J.components || []).map(c => ({ id: c.id, name: c.label, sub: c.sublabel, detail: c.detail, refs: c.sources })),
+    ...(J.connections || []).map((c, i) => ({ id: c.id || `connection ${i + 1}`, edge: true, name: `${label[c.from]} → ${label[c.to]}`, sub: c.label, detail: c.detail, refs: c.citations }))];
+  const given = O.parts || {}, ids = new Set(items.map(x => x.id));
+  for (const id of Object.keys(given)) if (!ids.has(id)) err(`overview.parts: "${id}" is not a component or connection id in ${O.json}`);
+  O.parts = items.map(({ sub, detail, ...x }) => {
+    const at = `overview ${x.id} "${x.name}"`, { text = sub || "", goto: go, infer = false } = given[x.id] || {};
+    if (detail) warn(`${at}: archify prints "detail" as a list under the drawing; move it to overview.parts.${x.id}.text and export again`);
+    if (O.svgText && !O.svgText.includes(`data-${x.edge ? "edge" : "node"}-id="${x.id}"`)) err(`${at}: not in ${O.svg}; export it again`);
+    if (go && !isScene(go)) err(`${at}: goto ${go} is not a scene`);
+    if (!(x.refs || []).length && !infer) err(`${at}: needs ${x.edge ? "citations" : "sources"} in ${O.json}, or infer: true in overview.parts`);
+    const refs = (x.refs || []).map(({ path, line, end_line = line }) => {
+      const f = `ov:${path}:${line}-${end_line}`;
+      if (!sources[f]) {
+        let lines;
+        try { lines = (pinned ? git("show", `${W.sha}:${path}`) : readFileSync(resolve(repo, path), "utf8")).split("\n"); }
+        catch { err(`${at}: cannot read ${path}`); return null; }
+        if (!(line >= 1 && line <= end_line && end_line <= lines.length)) { err(`${at}: ${path}:${line}-${end_line} is outside the file`); return null; }
+        sources[f] = { path, start: line, end: end_line, text: lines.slice(line - 1, end_line).join("\n"), unpinned: !pinned };
+      }
+      return { f, r: line === end_line ? `${line}` : `${line}-${end_line}` };
+    }).filter(Boolean);
+    if (!infer && refs.length) factList.push(`${at}: ${text}\n      ${refs.map(r => `${sources[r.f].path}:${r.r}`).join("\n      ")}`);
+    return { ...x, text, refs, goto: go, infer };
   });
-  for (const [tag] of svgText.matchAll(/<[a-z]+\b[^>]*\bclass="[^"]*\b(?:box|layer|arrow|lane)\b[^>]*>/g)) {
-    const id = attr(tag, "id");
-    if (!id || !claimed.has(id)) err(`${where}: ${id ? `"${id}"` : tag.slice(0, 80)} is drawn but no part explains it`);
-  }
 }
 
 // ---------- snippets and citations ----------
@@ -186,14 +195,13 @@ W.tracks.forEach((tr, t) => (tr.scenes || []).forEach((sc, s) => {
 }));
 (W.intro || []).forEach((x, i) => {
   if (!x.title) err(`intro ${i + 1}: needs a title`);
-  if (x.svg) readOverview(x, `intro ${i + 1} "${x.title}"`);
-  else if (x.parts) err(`intro ${i + 1} "${x.title}": parts needs svg`);
   scopes.push({ where: `intro ${i + 1} "${x.title}"`, html: `${x.intro || ""}\n${x.html || ""}`, shown: [] });
 });
 (W.sections || []).forEach((x, i) => scopes.push({ where: `section ${i + 1} "${x.title}"`, html: `${x.intro || ""}\n${x.html || ""}`, shown: [] }));
 (W.concepts || []).forEach((x, i) => scopes.push({ where: `concept ${i + 1} "${x.h}"`, html: x.p || "", shown: [] }));
 
 const CODE_EXT = new Set("rs py js mjs cjs ts tsx jsx go c h cc cpp cxx hpp hh cu cuh java kt scala cs rb php swift m mm sh proto sql yaml yml toml json".split(" "));
+const attr = (tag, name) => (tag.match(new RegExp(`\\b${name}=["']([^"']*)["']`)) || [])[1];
 const pathIs = file => p => p === file || p.endsWith("/" + file);
 for (const sc of scopes) {
   for (const [tag] of sc.html.matchAll(/<pre\b[^>]*\bclass=["'][^"']*\bsnip\b[^>]*>/g)) {
@@ -232,13 +240,14 @@ if (errors.length) {
 
 // ---------- assemble ----------
 const json = JSON.stringify(sources).replace(/<\//g, "<\\/");
+const template = readFileSync(join(here, "..", "assets", "player.html"), "utf8");
 const escAttr = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
 const html = template
   .replace("@@LANG@@", () => escAttr(W.lang || (W.ui === "zh-TW" ? "zh-Hant-TW" : "en")))
   .replace("@@TITLE@@", () => escAttr(W.title))
   .replace("@@MAP@@", () => baseMap ? baseMap.svgText : "")
   .replace("@@WALK@@", () => `${walkSrc}\n;WALK.sha = ${JSON.stringify(W.sha || "")};\nWALK.sources = ${json};` +
-    Object.entries(introSvgs).map(([i, t]) => `\nWALK.intro[${i}].svgText = ${JSON.stringify(t).replace(/<\//g, "<\\/")};`).join("") +
+    (W.overview ? `\nObject.assign(WALK.overview, ${JSON.stringify({ svgText: W.overview.svgText, parts: W.overview.parts }).replace(/<\//g, "<\\/")});` : "") +
     (Object.keys(trackSvgs).length ? `\nWALK.trackSvgs = ${JSON.stringify(trackSvgs).replace(/<\//g, "<\\/")};` : ""));
 writeFileSync(out, html);
 

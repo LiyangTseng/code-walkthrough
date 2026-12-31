@@ -35,6 +35,8 @@ ln -s "$PWD/code-walkthrough/skills/code-walkthrough" ~/.claude/skills/code-walk
 
 Other agents that read `SKILL.md` files can use `skills/code-walkthrough/` directly. The build needs `git` and Node.js 18 or later.
 
+Each page opens with a system overview drawn by the [archify](https://github.com/tt-a1i/archify) skill (Apache-2.0; its notice stays inside the drawing), which needs Chrome or Chromium to export it. Without archify the page is built without the overview.
+
 ## Use
 
 Ask in your own words, in the repository you will work in:
